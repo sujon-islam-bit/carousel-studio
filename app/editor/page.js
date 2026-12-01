@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -136,6 +136,9 @@ function EditorInner() {
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
   const rafRef = useRef(0);
+  const [sheetH, setSheetH] = useState(45); // mobile bottom-sheet height, dvh
+  const [sheetDrag, setSheetDrag] = useState(false);
+  const sheetRef = useRef(null);
   const [dlOpen, setDlOpen] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
   const [versions, setVersions] = useState(null);
@@ -354,8 +357,27 @@ function EditorInner() {
     const dx = pt.x - d.sx, dy = pt.y - d.sy;
     const s0 = d.st0;
     if (d.mode === "width") {
-      const dPct = (((d.side === "r" ? dx : -dx) * 2) / 1080) * 100;
-      setStyle({ headlineWidth: Math.round(clamp(d.width0 + dPct, 30, 100)) });
+      if (d.el?.startsWith("free:") && d.el0) {
+        const id = d.el.slice(5);
+        const mw0 = d.el0.maxW || 972;
+        if (d.side === "r") {
+          updateEl(id, { maxW: Math.round(clamp(mw0 + dx, 200, 1060)) });
+        } else {
+          updateEl(id, {
+            x: Math.round(clamp(d.el0.x + dx, -200, 900)),
+            maxW: Math.round(clamp(mw0 - dx, 200, 1060)),
+          });
+        }
+      } else {
+        const dPct = (((d.side === "r" ? dx : -dx) * 2) / 1080) * 100;
+        setStyle({ headlineWidth: Math.round(clamp(d.width0 + dPct, 30, 100)) });
+      }
+      return;
+    }
+    if (d.mode === "lineheight") {
+      const lh = Math.round(clamp(d.lh0 + ((d.side === "b" ? dy : -dy) / 300), 0.95, 1.5) * 100) / 100;
+      if (d.el?.startsWith("free:")) updateEl(d.el.slice(5), { lh });
+      else setStyle({ lineHeight: lh });
       return;
     }
     if (d.mode === "resize") {
@@ -441,21 +463,85 @@ function EditorInner() {
     startDrag(e, "resize");
   }
 
-  // Headline width drag (left/right middle handles on the selected headline).
-  // The block is centred, so one edge moving dx widens/narrows it by 2*dx.
-  function onWidthDown(e, side) {
-    e.stopPropagation();
-    if (sel !== "headline" || !slide) return;
-    const pt = toCanvasPt(e);
-    const st = styleOf(slide);
-    const hg = headlineGeom(Number(slide.template), st);
-    tapRef.current = null;
-    dragRef.current = {
-      el: "headline", mode: "width", side, sx: pt.x, sy: pt.y, st0: { ...st },
-      width0: st.headlineWidth || Math.round((hg.maxW / 1080) * 100),
-    };
+  function captureOv(e) {
     const ov = mainRef.current?.parentElement?.querySelector(".cv-overlay");
     if (ov && e.pointerId !== undefined) { try { ov.setPointerCapture(e.pointerId); } catch {} }
+  }
+
+  // Width drag (left/right middle handles). Headline: the block is centred,
+  // so one edge moving dx widens/narrows the whole block by 2*dx. Free text
+  // is left-anchored: the right edge drags maxW by dx; the left edge moves
+  // x along with it (the right edge stays put).
+  function onWidthDown(e, side) {
+    e.stopPropagation();
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    if (sel === "headline") {
+      const st = styleOf(slide);
+      const hg = headlineGeom(Number(slide.template), st);
+      dragRef.current = {
+        el: "headline", mode: "width", side, sx: pt.x, sy: pt.y, st0: { ...st },
+        width0: st.headlineWidth || Math.round((hg.maxW / 1080) * 100),
+      };
+    } else if (freeSel?.kind === "text") {
+      dragRef.current = {
+        el: sel, mode: "width", side, sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) },
+        el0: { ...freeSel },
+      };
+    } else return;
+    captureOv(e);
+  }
+
+  // Line-height drag (top/bottom middle handles): dragging the bottom edge
+  // down — or the top edge up — spreads the lines; the reverse tightens.
+  // Headline -> style.lineHeight; free text -> el.lh.
+  function onLineHeightDown(e, side) {
+    e.stopPropagation();
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    if (sel === "headline") {
+      const st = styleOf(slide);
+      dragRef.current = { el: "headline", mode: "lineheight", side, sx: pt.x, sy: pt.y, st0: { ...st }, lh0: st.lineHeight ?? 1.06 };
+    } else if (freeSel?.kind === "text") {
+      const base = HEADLINE_FONT_IDS.includes(freeSel.fontFamily || "Anton") ? 1.06 : 1.3;
+      dragRef.current = { el: sel, mode: "lineheight", side, sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) }, el0: { ...freeSel }, lh0: freeSel.lh ?? base };
+    } else return;
+    captureOv(e);
+  }
+
+  // ---- Mobile bottom sheet (Canva-style) ----
+  // Snap heights in dvh: peek 16 / default 45 / expanded 82. Tapping the
+  // active category tab — or tapping the sheet handle — cycles
+  // 45 -> 82 -> 16 -> 45 (same rule for all 6 panels); switching panels
+  // resets to the default height. Dragging the handle moves the sheet
+  // freely and snaps to the nearest point on release.
+  const SHEET_SNAPS = [16, 45, 82];
+  function cycleSheet() {
+    setSheetH((h) => (h < 30 ? 45 : h < 63 ? 82 : 16));
+  }
+  function onSheetDown(e) {
+    const y0 = e.clientY;
+    const h0 = sheetH;
+    const track = { moved: false };
+    sheetRef.current = track;
+    setSheetDrag(true);
+    const move = (ev) => {
+      if (Math.abs(ev.clientY - y0) > 6) track.moved = true;
+      const dh = ((y0 - ev.clientY) / window.innerHeight) * 100;
+      setSheetH(Math.min(84, Math.max(12, h0 + dh)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setSheetDrag(false);
+      sheetRef.current = null;
+      if (!track.moved) cycleSheet();
+      else setSheetH((h) => SHEET_SNAPS.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a)));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   }
 
   const showToast = (msg) => {
@@ -1254,13 +1340,13 @@ function EditorInner() {
       <nav className="catbar">
         {CATS.map((c) => (
           <button key={c.id} className={`catbtn${cat === c.id ? " on" : ""}`}
-            onClick={() => setCat(cat === c.id ? null : c.id)}>
+            onClick={() => { if (cat === c.id) cycleSheet(); else { setCat(c.id); setSheetH(45); } }}>
             {c.icon}<span>{c.label}</span>
           </button>
         ))}
       </nav>
 
-      <div className={`ed-layout${cat ? " panel-open" : ""}`}>
+      <div className={`ed-layout${cat ? " panel-open" : ""}${sheetDrag ? " sheet-drag" : ""}`} style={{ "--sheet-h": `${sheetH}dvh` }}>
         <div className="stage">
           <div className="preview">
             <canvas ref={mainRef} width={1080} height={1350} />
@@ -1312,9 +1398,14 @@ function EditorInner() {
                   {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
-                  {sel === "headline" && (<>
+                  {(sel === "headline" || freeSel?.kind === "text") && (<>
+                    <span className="selhandle tl" onPointerDown={onHandleDown} />
+                    <span className="selhandle tr" onPointerDown={onHandleDown} />
+                    <span className="selhandle bl" onPointerDown={onHandleDown} />
                     <span className="selhandle-mid l" onPointerDown={(e) => onWidthDown(e, "l")} />
                     <span className="selhandle-mid r" onPointerDown={(e) => onWidthDown(e, "r")} />
+                    <span className="selhandle-mid t" onPointerDown={(e) => onLineHeightDown(e, "t")} />
+                    <span className="selhandle-mid b" onPointerDown={(e) => onLineHeightDown(e, "b")} />
                   </>)}
                 </div>
               )}
@@ -1340,16 +1431,18 @@ function EditorInner() {
           </button>
           <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
           {sel
-            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra koro" : ""}</div>
+            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra, upor-nich dhore line gap koro" : ""}</div>
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
         {cat && (
         <aside className="catpanel">
+          <div className="sheet-handle" onPointerDown={onSheetDown}><span /></div>
           <div className="catpanel-head">
             <strong>{catLabel} — Slide {current + 1}</strong>
             <button className="catpanel-x" onClick={() => setCat(null)} aria-label="close">✕</button>
           </div>
+          <div className="sheet-scroll">
 
           {cat === "template" && (<>
             <div className="tplgrid">
@@ -1716,6 +1809,7 @@ function EditorInner() {
               Reset — template default
             </button>
           </>)}
+          </div>
         </aside>
         )}
       </div>
