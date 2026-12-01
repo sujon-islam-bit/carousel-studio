@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -182,6 +182,7 @@ function EditorInner() {
   }, [histOpen, projectId]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
   const dragRef = useRef(null);
+  const tapRef = useRef(null);
   const swipeRef = useRef(null);
   const dimsRef = useRef(null);
   useEffect(() => { setSel(null); }, [current]);
@@ -226,12 +227,22 @@ function EditorInner() {
     }
     if (el === "headline" && (t === 1 || t === 2)) {
       const L = measureCover(s);
-      return { x: 36, y: L.topY - 6, w: 1008, h: L.blockH + 18 };
+      const hg = headlineGeom(t, st);
+      return { x: hg.x + (st.headlineX || 0) - 18, y: L.topY - 6, w: hg.maxW + 36, h: L.blockH + 18 };
     }
-    if (el === "headline" && t === 3) return { x: 56, y: 800 + (st.headlineY || 0), w: 968, h: 380 };
+    if (el === "headline" && t === 3) {
+      const hg = headlineGeom(3, st);
+      return { x: hg.x + (st.headlineX || 0) - 14, y: 800 + (st.headlineY || 0), w: hg.maxW + 28, h: 380 };
+    }
     if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: 621 };
-    if (el === "headline" && t === 7) return { x: 40, y: 660 + (st.headlineY || 0), w: 1000, h: 640 };
-    if (el === "headline" && t === 8) return { x: 60, y: 250 + (st.headlineY || 0), w: 960, h: 700 };
+    if (el === "headline" && t === 7) {
+      const hg = headlineGeom(7, st);
+      return { x: hg.x + (st.headlineX || 0) - 20, y: 660 + (st.headlineY || 0), w: hg.maxW + 40, h: 640 };
+    }
+    if (el === "headline" && t === 8) {
+      const hg = headlineGeom(8, st);
+      return { x: hg.x + (st.headlineX || 0) - 10, y: 250 + (st.headlineY || 0), w: hg.maxW + 20, h: 700 };
+    }
     if (el === "card") return cardRect(t, st);
     return null;
   }
@@ -286,6 +297,26 @@ function EditorInner() {
     if (!slide) return;
     const pt = toCanvasPt(e);
     const hit = hitTest(pt.x, pt.y);
+    const t0 = Number(slide.template);
+    // Background-tap deselect: on covers (1/2) the photo fills the whole
+    // canvas and on the End Card (7) it fills the top strip, so a tap that
+    // hits ONLY the photo is the "empty canvas" tap. When something is
+    // selected, don't switch selection or start a photo drag yet — arm a
+    // tap candidate and decide at pointer-up (a real drag still moves the
+    // photo when IT is selected, or swipes slides when it isn't).
+    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7)) {
+      tapRef.current = { x: pt.x, y: pt.y };
+      if (sel !== "photo") {
+        dragRef.current = null;
+        swipeRef.current = { x: pt.x, y: pt.y, fired: false };
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+        return;
+      }
+      // Photo already selected: fall through to the normal photo drag; a
+      // clean tap (no real movement) toggles the selection off in onCvUp.
+    } else {
+      tapRef.current = null;
+    }
     setSel(hit);
     if (!hit) {
       // Safe swipe zone: only where no draggable element was hit, so this
@@ -322,6 +353,11 @@ function EditorInner() {
     if (!d || !slide) return;
     const dx = pt.x - d.sx, dy = pt.y - d.sy;
     const s0 = d.st0;
+    if (d.mode === "width") {
+      const dPct = (((d.side === "r" ? dx : -dx) * 2) / 1080) * 100;
+      setStyle({ headlineWidth: Math.round(clamp(d.width0 + dPct, 30, 100)) });
+      return;
+    }
     if (d.mode === "resize") {
       if (d.el?.startsWith("free:") && d.el0 && d.box0) {
         const id = d.el.slice(5);
@@ -382,12 +418,44 @@ function EditorInner() {
     }
   }
 
-  function onCvUp() { dragRef.current = null; swipeRef.current = null; }
+  function onCvUp(e) {
+    const tap = tapRef.current;
+    tapRef.current = null;
+    if (tap && sel) {
+      // It only counts as a deselect tap if the pointer barely moved —
+      // a drag (photo move / slide swipe) keeps the selection.
+      let isTap = true;
+      if (e && typeof e.clientX === "number" && mainRef.current) {
+        const pt = toCanvasPt(e);
+        isTap = Math.hypot(pt.x - tap.x, pt.y - tap.y) < 14;
+      }
+      if (isTap) setSel(null);
+    }
+    dragRef.current = null;
+    swipeRef.current = null;
+  }
 
   function onHandleDown(e) {
     e.stopPropagation();
     if (!sel || !slide) return;
     startDrag(e, "resize");
+  }
+
+  // Headline width drag (left/right middle handles on the selected headline).
+  // The block is centred, so one edge moving dx widens/narrows it by 2*dx.
+  function onWidthDown(e, side) {
+    e.stopPropagation();
+    if (sel !== "headline" || !slide) return;
+    const pt = toCanvasPt(e);
+    const st = styleOf(slide);
+    const hg = headlineGeom(Number(slide.template), st);
+    tapRef.current = null;
+    dragRef.current = {
+      el: "headline", mode: "width", side, sx: pt.x, sy: pt.y, st0: { ...st },
+      width0: st.headlineWidth || Math.round((hg.maxW / 1080) * 100),
+    };
+    const ov = mainRef.current?.parentElement?.querySelector(".cv-overlay");
+    if (ov && e.pointerId !== undefined) { try { ov.setPointerCapture(e.pointerId); } catch {} }
   }
 
   const showToast = (msg) => {
@@ -596,10 +664,10 @@ function EditorInner() {
     }
     if (target === "headline") {
       if (Number(slide.template) === 3) {
-        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 70, y: 815 + (stl.headlineY || 0) + 36, size: stl.headlineSize || 84, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: 940 });
+        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: headlineGeom(3, stl).x + (stl.headlineX || 0), y: 815 + (stl.headlineY || 0) + 36, size: stl.headlineSize || 84, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: headlineGeom(3, stl).maxW });
       } else {
         const L = measureCover(slide);
-        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 54 + (stl.headlineX || 0) + 36, y: L.topY + 36, size: L.size, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: 972 });
+        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 54 + (stl.headlineX || 0) + 36, y: L.topY + 36, size: L.size, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: headlineGeom(Number(slide.template), stl).maxW });
       }
       showToast("Headline copy hoiche ✓");
       return;
@@ -1244,6 +1312,10 @@ function EditorInner() {
                   {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
+                  {sel === "headline" && (<>
+                    <span className="selhandle-mid l" onPointerDown={(e) => onWidthDown(e, "l")} />
+                    <span className="selhandle-mid r" onPointerDown={(e) => onWidthDown(e, "r")} />
+                  </>)}
                 </div>
               )}
             </div>
@@ -1268,7 +1340,7 @@ function EditorInner() {
           </button>
           <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
           {sel
-            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}</div>
+            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra koro" : ""}</div>
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
@@ -1386,7 +1458,10 @@ function EditorInner() {
             {needs.includes("headline") && (<>
               <NumSlider label="Headline size" min={0} max={120} step={2} value={st.headlineSize}
                 onChange={(v) => setStyle({ headlineSize: v })} display={st.headlineSize === 0 ? "Auto" : ""} />
-              <NumSlider label="Line height" min={0.95} max={1.35} step={0.01} value={st.lineHeight}
+              <NumSlider label="Headline width" min={30} max={100} step={1}
+                value={st.headlineWidth || Math.round(headlineGeom(Number(slide.template), st).maxW / 10.8)}
+                onChange={(v) => setStyle({ headlineWidth: v })} display="%" />
+              <NumSlider label="Line height" min={0.95} max={1.5} step={0.01} value={st.lineHeight}
                 onChange={(v) => setStyle({ lineHeight: v })} />
               <NumSlider label="Letter spacing" min={-2} max={20} step={0.5} value={st.letterSpacing}
                 onChange={(v) => setStyle({ letterSpacing: v })} display="px" />
