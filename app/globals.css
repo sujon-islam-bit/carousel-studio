@@ -339,3 +339,12 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
 /* ---- Field helper buttons (Sob select / Copy) ---- */
 .fieldbtns{display:inline-flex;gap:7px;margin-top:7px;flex-wrap:wrap}
 .fieldbtns .btn.small{min-height:36px}
+
+/* ---- Mobile: canvas stays centred when a category panel is open ----
+   The panel is height-capped (internal scroll) and the preview shrinks a
+   step, so topbar + stage + panel + bottom row fit the viewport and the
+   stage's auto margins can centre it in the remaining free area. */
+@media (max-width:900px){
+  .ed-layout .catpanel{max-height:34dvh;overflow-y:auto}
+  .ed-layout.panel-open .preview{width:min(378px,92vw,34dvh)}
+}

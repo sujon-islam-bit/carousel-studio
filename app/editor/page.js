@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
-import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf } from "@/lib/templates";
+import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
 import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
@@ -219,6 +219,9 @@ function EditorInner() {
       return { x: 36, y: L.topY - 6, w: 1008, h: L.blockH + 18 };
     }
     if (el === "headline" && t === 3) return { x: 56, y: 800 + (st.headlineY || 0), w: 968, h: 380 };
+    if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: 621 };
+    if (el === "headline" && t === 7) return { x: 40, y: 660 + (st.headlineY || 0), w: 1000, h: 640 };
+    if (el === "headline" && t === 8) return { x: 60, y: 250 + (st.headlineY || 0), w: 960, h: 700 };
     if (el === "card") return cardRect(t, st);
     return null;
   }
@@ -243,6 +246,11 @@ function EditorInner() {
       if (inside(elBox("cta"))) return "cta";
       if (inside(elBox("body"))) return "body";
     }
+    if (t === 7) {
+      if (inside(elBox("headline"))) return "headline";
+      if (inside(elBox("photo"))) return "photo";
+    }
+    if (t === 8 && inside(elBox("headline"))) return "headline";
     return null;
   }
 
@@ -698,6 +706,12 @@ function EditorInner() {
     setSlides((prev) => [...prev, blankSlide(prev[current]?.template || 1)]);
     setCurrent(slides.length);
   }
+  function addEndCard() {
+    setSlides((prev) => [...prev, endCardSlide()]);
+    setCurrent(slides.length);
+    setCat(null);
+    showToast("End card jog hoiche ✓");
+  }
   function dupSlide(i = current) {
     setSlides((prev) => {
       const copy = [...prev];
@@ -1005,7 +1019,7 @@ function EditorInner() {
   const tpl = TEMPLATES.find((t) => t.id === Number(slide.template)) || TEMPLATES[0];
   const needs = tpl.needs;
   const isCover = [1, 2].includes(Number(slide.template));
-  const isInner = [3, 4, 5, 6].includes(Number(slide.template));
+  const isInner = [3, 4, 5, 6, 7, 8].includes(Number(slide.template));
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
@@ -1113,7 +1127,7 @@ function EditorInner() {
         ))}
       </nav>
 
-      <div className="ed-layout">
+      <div className={`ed-layout${cat ? " panel-open" : ""}`}>
         <div className="stage">
           <div className="preview">
             <canvas ref={mainRef} width={1080} height={1350} />
@@ -1233,13 +1247,13 @@ function EditorInner() {
             )}
             {needs.includes("headline") && (
               <div className="field">
-                <label>Headline</label>
+                <label>{Number(slide.template) === 8 ? "Title (puropuri nil rong)" : "Headline"}</label>
                 <textarea ref={headlineRef} rows={3} value={slide.headline} onChange={(e) => update({ headline: e.target.value })} />
                 <FieldBtns inputRef={headlineRef} text={slide.headline} id="headline" copied={copied} setCopied={setCopied} />
                 <div className="hint"><i>*tara*</i> diye ghera shobdo accent rong hobe</div>
               </div>
             )}
-            {[1, 2, 3].includes(Number(slide.template)) && (
+            {[1, 2, 3, 7].includes(Number(slide.template)) && (
               <div className="field">
                 <label>Subheadline</label>
                 <Toggle label="Subheadline" on={st.subShow} onClick={() => setStyle({ subShow: !st.subShow })} />
@@ -1326,8 +1340,8 @@ function EditorInner() {
               <div className="srow">
                 <label>Font</label>
                 <div className="chiprow" style={{ margin: 0 }}>
-                  {["Anton", "Oswald", "Archivo", "Inter"].map((f) => (
-                    <button key={f} className={`chipbtn${st.fontFamily === f ? " on" : ""}`} onClick={() => setStyle({ fontFamily: f })}>{f}</button>
+                  {[["Anton", "Anton"], ["Bebas", "Bebas Neue"], ["Oswald", "Oswald"], ["Archivo", "Archivo Black"], ["Fjalla", "Fjalla One"], ["Montserrat", "Montserrat"], ["Poppins", "Poppins"], ["RobotoCond", "Roboto Condensed"], ["Rubik", "Rubik"], ["Playfair", "Playfair Display"], ["Inter", "Inter"]].map(([f, lbl]) => (
+                    <button key={f} className={`chipbtn${st.fontFamily === f ? " on" : ""}`} onClick={() => setStyle({ fontFamily: f })}>{lbl}</button>
                   ))}
                 </div>
               </div>
@@ -1336,7 +1350,7 @@ function EditorInner() {
             {needs.includes("body") && (<>
               <NumSlider label="Body size" min={28} max={60} step={1} value={st.bodySize}
                 onChange={(v) => setStyle({ bodySize: v })} display="px" />
-              <Toggle label="CTA dekhao" on={st.ctaShow} onClick={() => setStyle({ ctaShow: !st.ctaShow })} />
+              {needs.includes("cta") && <Toggle label="CTA dekhao" on={st.ctaShow} onClick={() => setStyle({ ctaShow: !st.ctaShow })} />}
             </>)}
             <div className="srow">
               <label>Headline rong</label>
@@ -1505,6 +1519,9 @@ function EditorInner() {
                   <small>Notun slide</small>
                 </button>
               </div>
+              <button type="button" className="btn primary" style={{ width: "100%", marginTop: 10 }} onClick={addEndCard}>
+                End card jog koro
+              </button>
             </div>
             {Number(slide.template) === 2 && (<>
               <NumSlider label="Gol size" min={80} max={230} step={2} value={st.insetSize}
