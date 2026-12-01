@@ -298,3 +298,30 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .menu-row:disabled{opacity:.45;cursor:default}
 }
 .menu-row:disabled{opacity:.45;cursor:default}
+
+/* ---- Mobile slide navigation: dots + big-card Slides view ---- */
+.slide-dots{display:none}
+.mobile-slides-view{display:none}
+@media (max-width:900px){
+  .stage .slides{display:none}
+  .slide-meta-desktop{display:none}
+  .slide-dots{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;cursor:pointer;padding:6px 10px 2px;color:#71717E;font-size:12.5px;font-weight:600;min-height:44px;font-family:inherit}
+  .slide-dots .dots{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:250px}
+  .slide-dots .dot{width:8px;height:8px;border-radius:50%;background:#C9C9D4}
+  .slide-dots .dot.on{background:#6C3CE9;transform:scale(1.2)}
+  .mobile-slides-view{display:block;margin-bottom:16px}
+  .slides-view-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;color:#17131F;font-size:13.5px;font-weight:800}
+  .slides-view-head span:last-child{color:#71717E;font-size:12px;font-weight:600}
+  .slidecards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .slidecardwrap{display:block;width:100%}
+  .slidecardwrap .thumb{width:100%;height:auto;aspect-ratio:4/5;border-radius:13px;border:2px solid #E6E6EB;padding:0;background:#0B111D;cursor:pointer;overflow:hidden;display:block}
+  .slidecardwrap .thumb.active{border-color:#6C3CE9}
+  .slidecardwrap .thumb canvas{width:100%;height:100%;display:block}
+  .thumbnum{position:absolute;left:7px;top:7px;z-index:3;background:rgba(10,8,20,.75);color:#fff;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 7px}
+  .slidecardwrap .thumbdots{width:32px;height:32px;top:6px;right:6px;font-size:16px;border-radius:9px}
+  .slidecardwrap .thumbmenu{left:auto;right:4px;top:44px;bottom:auto;width:188px}
+  .slideaddcard{aspect-ratio:4/5;border:2px dashed #C9C9D4;border-radius:13px;background:#FAFAFC;color:#6C3CE9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;width:100%}
+  .slideaddcard .slideadd-plus{font-size:36px;line-height:1;font-weight:400}
+  .slideaddcard small{color:#71717E;font-size:12px;font-weight:600}
+  .legacy-slide-actions{display:none}
+}

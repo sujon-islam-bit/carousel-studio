@@ -9,16 +9,17 @@ import { makeZip, canvasToBytes } from "@/lib/zip";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card" };
 
-function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne }) {
+function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne, n, card = false, onMoveLeft, onMoveRight }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
   return (
-    <span className="thumbwrap">
+    <span className={`thumbwrap${card ? " slidecardwrap" : ""}`}>
       <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide">
         <canvas ref={ref} width={1080} height={1350} />
       </button>
+      {n != null && <span className="thumbnum">{n}</span>}
       <button className="thumbdots" aria-label="Slide menu"
         onClick={(e) => { e.stopPropagation(); onMenuToggle(); }}>⋯</button>
       {menuOpen && (<>
@@ -26,6 +27,8 @@ function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, 
         <span className="thumbmenu">
           <button onClick={onDup}>Duplicate slide</button>
           <button onClick={onDownloadOne}>Download this slide</button>
+          {onMoveLeft && <button onClick={onMoveLeft}>Move left</button>}
+          {onMoveRight && <button onClick={onMoveRight}>Move right</button>}
           <button className="danger" onClick={onDel}>Delete slide</button>
         </span>
       </>)}
@@ -137,6 +140,7 @@ function EditorInner() {
   }, [dirty, slides, saving]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
   const dragRef = useRef(null);
+  const swipeRef = useRef(null);
   const dimsRef = useRef(null);
   useEffect(() => { setSel(null); }, [current]);
   useEffect(() => {
@@ -206,7 +210,14 @@ function EditorInner() {
     const pt = toCanvasPt(e);
     const hit = hitTest(pt.x, pt.y);
     setSel(hit);
-    if (!hit) return;
+    if (!hit) {
+      // Safe swipe zone: only where no draggable element was hit, so this
+      // can never fight the direct-edit drag system.
+      swipeRef.current = { x: pt.x, y: pt.y, fired: false };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
+    swipeRef.current = null;
     const st = styleOf(slide);
     const t = Number(slide.template);
     dragRef.current = {
@@ -217,9 +228,20 @@ function EditorInner() {
   }
 
   function onCvMove(e) {
+    const pt = toCanvasPt(e);
+    const sw = swipeRef.current;
+    if (sw && !dragRef.current && slide) {
+      const dx = pt.x - sw.x;
+      const dy = pt.y - sw.y;
+      if (!sw.fired && Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        sw.fired = true;
+        if (dx < 0 && current < slides.length - 1) setCurrent(current + 1);
+        else if (dx > 0 && current > 0) setCurrent(current - 1);
+      }
+      return;
+    }
     const d = dragRef.current;
     if (!d || !slide) return;
-    const pt = toCanvasPt(e);
     const dx = pt.x - d.sx, dy = pt.y - d.sy;
     const s0 = d.st0;
     if (d.mode === "resize") {
@@ -255,7 +277,7 @@ function EditorInner() {
     }
   }
 
-  function onCvUp() { dragRef.current = null; }
+  function onCvUp() { dragRef.current = null; swipeRef.current = null; }
 
   function onHandleDown(e) {
     e.stopPropagation();
@@ -399,15 +421,19 @@ function EditorInner() {
     setSlides((prev) => prev.filter((_, x) => x !== i));
     setCurrent(i === current ? Math.max(0, current - 1) : i < current ? current - 1 : current);
   }
-  function move(dir) {
-    const j = current + dir;
+  function moveSlide(i, dir) {
+    const j = i + dir;
     if (j < 0 || j >= slides.length) return;
     setSlides((prev) => {
+      if (!prev[i] || !prev[j]) return prev;
       const copy = [...prev];
-      [copy[current], copy[j]] = [copy[j], copy[current]];
+      [copy[i], copy[j]] = [copy[j], copy[i]];
       return copy;
     });
     setCurrent(j);
+  }
+  function move(dir) {
+    moveSlide(current, dir);
   }
   function applyStyleToAll() {
     const style = JSON.parse(JSON.stringify(styleOf(slide)));
@@ -779,7 +805,13 @@ function EditorInner() {
             ))}
             <button className="add" onClick={addSlide}>+</button>
           </div>
-          <div className="sub">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
+          <button type="button" className="slide-dots" onClick={() => setCat("slide")} aria-label="Slides khulo">
+            <span className="dots" aria-hidden="true">
+              {slides.map((_, i) => <span key={i} className={`dot${i === current ? " on" : ""}`} />)}
+            </span>
+            <span>Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</span>
+          </button>
+          <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
           {sel
             ? <div className="sub selhint">Selected: {ELNAMES[sel]} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline") ? ", corner dhore boro/choto koro" : ""}</div>
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
@@ -995,6 +1027,30 @@ function EditorInner() {
           </>)}
 
           {cat === "slide" && (<>
+            <div className="mobile-slides-view">
+              <div className="slides-view-head">
+                <span>{slides.length} slides</span>
+                <span>Card e tap korle jump korbe</span>
+              </div>
+              <div className="slidecards">
+                {slides.map((s, i) => (
+                  <Thumb key={i} slide={s} accent={accent} active={i === current} card n={i + 1}
+                    onClick={() => { setCurrent(i); setThumbMenu(null); setCat(null); }}
+                    menuOpen={thumbMenu === i}
+                    onMenuToggle={() => setThumbMenu(thumbMenu === i ? null : i)}
+                    onDup={() => { setThumbMenu(null); dupSlide(i); }}
+                    onDel={() => { setThumbMenu(null); delSlide(i); }}
+                    onDownloadOne={() => { setThumbMenu(null); setCat(null); setDlSel(new Set([i])); setDlOpen(true); }}
+                    onMoveLeft={i > 0 ? () => { setThumbMenu(null); moveSlide(i, -1); } : null}
+                    onMoveRight={i < slides.length - 1 ? () => { setThumbMenu(null); moveSlide(i, 1); } : null} />
+                ))}
+                <button type="button" className="slideaddcard" onClick={addSlide}>
+                  <span className="slideadd-plus">+</span>
+                  <span>Add slide</span>
+                  <small>Notun slide</small>
+                </button>
+              </div>
+            </div>
             {Number(slide.template) === 2 && (<>
               <NumSlider label="Gol size" min={80} max={230} step={2} value={st.insetSize}
                 onChange={(v) => setStyle({ insetSize: v })} display="px" />
@@ -1017,16 +1073,18 @@ function EditorInner() {
             {Number(slide.template) === 6 && (
               <div className="sub">Roundup template e extra kichu nai।</div>
             )}
-            <button className="btn" style={{ width: "100%", marginBottom: 9 }} onClick={addSlide}>
-              + Notun slide jog koro
-            </button>
-            <div className="row" style={{ marginBottom: 9 }}>
-              <button className="btn" onClick={() => move(-1)}>← Age</button>
-              <button className="btn" onClick={() => move(1)}>Pore →</button>
-            </div>
-            <div className="row" style={{ marginBottom: 9 }}>
-              <button className="btn" onClick={dupSlide}>Copy</button>
-              <button className="btn danger" onClick={delSlide}>Muchho</button>
+            <div className="legacy-slide-actions">
+              <button className="btn" style={{ width: "100%", marginBottom: 9 }} onClick={addSlide}>
+                + Notun slide jog koro
+              </button>
+              <div className="row" style={{ marginBottom: 9 }}>
+                <button className="btn" onClick={() => move(-1)}>← Age</button>
+                <button className="btn" onClick={() => move(1)}>Pore →</button>
+              </div>
+              <div className="row" style={{ marginBottom: 9 }}>
+                <button className="btn" onClick={() => dupSlide()}>Copy</button>
+                <button className="btn danger" onClick={() => delSlide()}>Muchho</button>
+              </div>
             </div>
             <button className="btn" style={{ width: "100%" }} onClick={() => update({ style: defaultStyle() })}>
               Reset — template default
