@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -36,7 +36,7 @@ function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, 
   );
 }
 
-function DlThumb({ slide, accent, n, on, onClick }) {
+function DlThumb({ slide, accent, n, on, onClick, badge }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
@@ -45,6 +45,7 @@ function DlThumb({ slide, accent, n, on, onClick }) {
     <button type="button" className={`dl-thumb${on ? " on" : ""}`} onClick={onClick} aria-label={`slide ${n}`}>
       <canvas ref={ref} width={1080} height={1350} />
       <span className="n">{n}</span>
+      {badge && <span className="vidtag">VIDEO</span>}
       {on && <span className="tick">✓</span>}
     </button>
   );
@@ -78,7 +79,7 @@ function Toggle({ label, on, onClick }) {
 const svgP = { width: 21, height: 21, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
 const CATS = [
   { id: "template", label: "Template", icon: (<svg {...svgP}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>) },
-  { id: "photo", label: "Photo", icon: (<svg {...svgP}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5-9 9" /></svg>) },
+  { id: "photo", label: "Media", icon: (<svg {...svgP}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5-9 9" /></svg>) },
   { id: "text", label: "Text", icon: (<svg {...svgP}><path d="M5 6V4h14v2" /><path d="M12 4v16" /><path d="M9 20h6" /></svg>) },
   { id: "handle", label: "Handle Line", icon: (<svg {...svgP}><path d="M3 12h5" /><path d="M16 12h5" /><circle cx="12" cy="12" r="2.4" /></svg>) },
   { id: "style", label: "Style", icon: (<svg {...svgP}><path d="M12 3s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11z" /></svg>) },
@@ -108,6 +109,9 @@ function EditorInner() {
 
   // ---- Canva-style direct canvas editing ----
   const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
+  const [vidPlaying, setVidPlaying] = useState(true);
+  const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
+  const rafRef = useRef(0);
   const [dlOpen, setDlOpen] = useState(false);
   const [dlFormat, setDlFormat] = useState("png");
   const [dlQualityMode, setDlQualityMode] = useState("high"); // high=92 | compress=70
@@ -146,10 +150,16 @@ function EditorInner() {
   useEffect(() => {
     dimsRef.current = null;
     if (!slide?.image) return;
+    if (slide.mediaType === "video") {
+      getVideoEl(slide.image).then((v) => {
+        if (v) dimsRef.current = { w: v.videoWidth, h: v.videoHeight };
+      });
+      return;
+    }
     const im = new Image();
     im.onload = () => { dimsRef.current = { w: im.naturalWidth, h: im.naturalHeight }; };
     im.src = slide.image;
-  }, [slide?.image]);
+  }, [slide?.image, slide?.mediaType]);
 
   function elBox(el, s = slide) {
     if (!s) return null;
@@ -387,6 +397,46 @@ function EditorInner() {
     if (slide && mainRef.current) renderSlide(mainRef.current, slide, accent);
   }, [slide, accent, slides]);
 
+  // Video preview: while the current slide carries a video (main slot or
+  // gol inset), play it and repaint the canvas on rAF through the SAME
+  // renderSlide path (per-canvas sequence guard intact). One render in
+  // flight at a time; leaving the slide / pausing stops the loop.
+  const hasVideo = !!slide && ((slide.mediaType === "video" && !!slide.image) || (slide.mediaType2 === "video" && !!slide.image2));
+  useEffect(() => { setVidPlaying(true); }, [current]);
+  useEffect(() => {
+    if (!hasVideo || !slide) return;
+    let stop = false;
+    let busy = false;
+    (async () => {
+      const els = [];
+      if (slide.mediaType === "video" && slide.image) { const v = await getVideoEl(slide.image); if (v) els.push(v); }
+      if (slide.mediaType2 === "video" && slide.image2) { const v = await getVideoEl(slide.image2); if (v) els.push(v); }
+      if (stop || !els.length) return;
+      for (const v of els) {
+        v.loop = slide.videoLoop !== false;
+        if (vidPlaying) { try { await v.play(); } catch {} } else v.pause();
+      }
+      if (!vidPlaying) return;
+      const tick = async () => {
+        if (stop) return;
+        if (!busy && mainRef.current) {
+          busy = true;
+          try { await renderSlide(mainRef.current, slide, accent); } catch {}
+          busy = false;
+        }
+        if (!stop) rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    })();
+    return () => {
+      stop = true;
+      cancelAnimationFrame(rafRef.current);
+      if (slide.mediaType === "video" && slide.image) getVideoEl(slide.image).then((v) => v && v.pause());
+      if (slide.mediaType2 === "video" && slide.image2) getVideoEl(slide.image2).then((v) => v && v.pause());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasVideo, slide, accent, vidPlaying]);
+
   const update = useCallback(
     (patch) => {
       setSlides((prev) => prev.map((s, i) => (i === current ? { ...s, ...patch } : s)));
@@ -464,26 +514,92 @@ function EditorInner() {
     return out;
   }
 
+  const isVidSlide = (s) => s?.mediaType === "video" && !!s?.image;
+
+  // Bake a video slide into a real video file: play the source once (no
+  // loop) while the slide renderer paints every frame onto a stream canvas.
+  async function exportVideoSlide(s) {
+    const v = await getVideoEl(s.image);
+    if (!v) throw new Error("video load fail");
+    const wasLoop = v.loop;
+    v.loop = false;
+    const slideC = document.createElement("canvas");
+    const out = document.createElement("canvas");
+    out.width = Math.round(1080 * dlScale);
+    out.height = Math.round(1350 * dlScale);
+    const octx = out.getContext("2d");
+    const mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
+      .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+    const rec = new MediaRecorder(out.captureStream(30), mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    v.pause();
+    try { v.currentTime = 0; } catch {}
+    await new Promise((r) => {
+      const t = setTimeout(r, 700);
+      v.onseeked = () => { clearTimeout(t); r(); };
+    });
+    await renderSlide(slideC, s, accent);
+    octx.drawImage(slideC, 0, 0, out.width, out.height);
+    rec.start(250);
+    try { await v.play(); } catch {}
+    const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      let busy = false;
+      const tick = async () => {
+        if (v.ended || performance.now() - t0 > (dur + 1.5) * 1000) return resolve();
+        if (!busy) {
+          busy = true;
+          try {
+            await renderSlide(slideC, s, accent);
+            octx.drawImage(slideC, 0, 0, out.width, out.height);
+          } catch {}
+          busy = false;
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    rec.stop();
+    await stopped;
+    v.loop = wasLoop;
+    v.pause();
+    const type = rec.mimeType || mime || "video/webm";
+    return { blob: new Blob(chunks, { type }), ext: type.includes("mp4") ? "mp4" : "webm" };
+  }
+
+  async function slideFile(i, quality) {
+    const s = slides[i];
+    if (isVidSlide(s) && dlVideoMode === "video" && typeof window !== "undefined" && window.MediaRecorder) {
+      setDlBusy(`Slide ${i + 1} — video render hoiteche…`);
+      const { blob, ext } = await exportVideoSlide(s);
+      return { blob, name: `slide-${i + 1}.${ext}` };
+    }
+    const c = await renderScaled(s);
+    const bytes = await canvasToBytes(c, dlFormat, quality);
+    return {
+      blob: new Blob([bytes], { type: dlFormat === "jpg" ? "image/jpeg" : "image/png" }),
+      name: `slide-${i + 1}.${dlFormat}`,
+    };
+  }
+
   async function doDownload() {
     const idxs = [...dlSel].sort((a, b) => a - b);
     if (!idxs.length || dlBusy) return;
-    const ext = dlFormat;
     const quality = dlQualityMode === "high" ? 92 : 70;
     try {
       if (idxs.length === 1) {
         setDlBusy(`Slide ${idxs[0] + 1} render hoiteche…`);
-        const c = await renderScaled(slides[idxs[0]]);
-        const bytes = await canvasToBytes(c, dlFormat, quality);
-        triggerDownload(
-          new Blob([bytes], { type: dlFormat === "jpg" ? "image/jpeg" : "image/png" }),
-          `slide-${idxs[0] + 1}.${ext}`
-        );
+        const f = await slideFile(idxs[0], quality);
+        triggerDownload(f.blob, f.name);
       } else {
         const files = [];
         for (const i of idxs) {
           setDlBusy(`Slide ${i + 1} of ${slides.length}…`);
-          const c = await renderScaled(slides[i]);
-          files.push({ name: `slide-${i + 1}.${ext}`, data: await canvasToBytes(c, dlFormat, quality) });
+          const f = await slideFile(i, quality);
+          files.push({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) });
           await new Promise((r) => setTimeout(r, 50));
         }
         setDlBusy("ZIP banano hoiteche…");
@@ -617,21 +733,23 @@ function EditorInner() {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    const mt = f.type?.startsWith("video/") ? "video" : "image";
     readFile(f, (d) => {
       setMenuOpen(false);
       if (!slide.image) {
-        update({ image: d });
-        showToast("Chobi boshaiche ✓");
+        update({ image: d, mediaType: mt });
+        showToast("Media boshaiche ✓");
       } else {
         const s = blankSlide(Number(slide.template));
         s.image = d;
+        s.mediaType = mt;
         setSlides((prev) => {
           const nx = [...prev];
           nx.splice(current + 1, 0, s);
           return nx;
         });
         setCurrent(current + 1);
-        showToast("Notun slide e chobi geche ✓");
+        showToast("Notun slide e media geche ✓");
       }
     });
   }
@@ -742,7 +860,7 @@ function EditorInner() {
             </div>
           </>)}
         </div>
-        <input ref={uploadRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onMenuUpload} />
+        <input ref={uploadRef} type="file" accept="image/*,video/*" style={{ display: "none" }} onChange={onMenuUpload} />
       </div>
 
       <nav className="catbar">
@@ -970,21 +1088,29 @@ function EditorInner() {
           {cat === "photo" && (<>
             {needs.includes("image") && (
               <div className="field">
-                <label>{Number(slide.template) === 2 ? "Main chobi" : "Chobi"}</label>
+                <label>{Number(slide.template) === 2 ? "Main media" : "Media"}</label>
                 <label className={`drop${slide.image ? " filled" : ""}`}>
-                  <b>{slide.image ? "Chobi ache — bodlate tap koro" : "Chobi upload koro"}</b>
-                  <br />tap kore gallery theke nao
-                  <input type="file" accept="image/*" onChange={(e) => readFile(e.target.files[0], (d) => update({ image: d }))} />
+                  <b>{slide.image ? (slide.mediaType === "video" ? "Video ache — bodlate tap koro" : "Chobi ache — bodlate tap koro") : "Photo / video upload koro"}</b>
+                  <br />tap kore gallery theke nao — mp4 / webm / mov o cholbe
+                  <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image: d, mediaType: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
                 </label>
               </div>
             )}
+            {slide.mediaType === "video" && slide.image && (<>
+              <div className="row" style={{ marginBottom: 9 }}>
+                <button className="btn" onClick={() => setVidPlaying(!vidPlaying)}>{vidPlaying ? "⏸ Pause" : "▶ Play"}</button>
+              </div>
+              <Toggle label="Video loop" on={slide.videoLoop !== false}
+                onClick={() => update({ videoLoop: slide.videoLoop === false ? true : false })} />
+              <div className="sub" style={{ marginBottom: 10 }}>Zoom / X / Y / brightness — sob e video frame eo kaj kore. Download e video hisebe export hobe (niche dekho).</div>
+            </>)}
             {needs.includes("image2") && (
               <div className="field">
-                <label>Gol chobi</label>
+                <label>Gol media</label>
                 <label className={`drop${slide.image2 ? " filled" : ""}`}>
-                  <b>{slide.image2 ? "Gol chobi ache — bodlate tap koro" : "Gol chobi upload koro"}</b>
-                  <br />circle er vitore bosbe
-                  <input type="file" accept="image/*" onChange={(e) => readFile(e.target.files[0], (d) => update({ image2: d }))} />
+                  <b>{slide.image2 ? (slide.mediaType2 === "video" ? "Gol video ache — bodlate tap koro" : "Gol chobi ache — bodlate tap koro") : "Gol chobi / video upload koro"}</b>
+                  <br />circle er vitore bosbe — video dile cholteo thakbe
+                  <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
                 </label>
               </div>
             )}
@@ -1104,7 +1230,7 @@ function EditorInner() {
             </div>
             <div className="dl-thumbs">
               {slides.map((s, i) => (
-                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={i === current}
+                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={i === current} badge={s.mediaType === "video"}
                   onClick={() => { setCurrent(i); setGridOpen(false); }} />
               ))}
             </div>
@@ -1139,6 +1265,14 @@ function EditorInner() {
                 <button className={`chipbtn${dlQualityMode === "high" ? " on" : ""}`} onClick={() => setDlQualityMode("high")}>High</button>
               </div>
             </>)}
+            {[...dlSel].some((i) => isVidSlide(slides[i])) && (<>
+              <div className="dl-label">Video slide</div>
+              <div className="chiprow" style={{ margin: 0 }}>
+                <button className={`chipbtn${dlVideoMode === "video" ? " on" : ""}`} onClick={() => setDlVideoMode("video")}>Video hisebe</button>
+                <button className={`chipbtn${dlVideoMode === "poster" ? " on" : ""}`} onClick={() => setDlVideoMode("poster")}>Poster (PNG/JPG)</button>
+              </div>
+              <div className="dl-hint">Video mode: puropuri video file, lekha shoho bake kora. Poster mode: ek frame er chobi.</div>
+            </>)}
             <div className="dl-label">Slides</div>
             <div className="srow">
               <div className="chiprow" style={{ margin: 0 }}>
@@ -1150,7 +1284,7 @@ function EditorInner() {
             </div>
             <div className="dl-thumbs">
               {slides.map((s, i) => (
-                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={dlSel.has(i)}
+                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={dlSel.has(i)} badge={s.mediaType === "video"}
                   onClick={() => setDlSel((prev) => {
                     const nx = new Set(prev);
                     if (nx.has(i)) nx.delete(i); else nx.add(i);

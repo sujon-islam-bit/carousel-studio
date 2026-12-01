@@ -283,7 +283,7 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
 @media (max-width:900px){
   .catbar{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;border-radius:16px 16px 0 0;border-bottom:0;box-shadow:0 -8px 24px rgba(23,19,31,.10);padding-bottom:calc(7px + env(safe-area-inset-bottom))}
   .ed-layout .catpanel{order:3}
-  .main.bare{padding-bottom:104px}
+  .main.bare{padding-bottom:88px}
 }
 
 /* ---- Mobile: ONE slim top bar (Canva-clean) ---- */
@@ -324,4 +324,14 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .slideaddcard .slideadd-plus{font-size:36px;line-height:1;font-weight:400}
   .slideaddcard small{color:#71717E;font-size:12px;font-weight:600}
   .legacy-slide-actions{display:none}
+}
+
+/* ---- Video slide tag in download/grid thumbs ---- */
+.dl-thumb .vidtag{position:absolute;bottom:5px;left:5px;background:#6C3CE9;color:#fff;font-size:10px;font-weight:800;border-radius:5px;padding:1px 6px;letter-spacing:.06em;z-index:2}
+
+/* ---- Mobile: canvas block vertically centred in the free area ---- */
+@media (max-width:900px){
+  .main.bare{display:flex;flex-direction:column;min-height:100dvh}
+  .ed-layout{flex:1}
+  .ed-layout .stage{margin-top:auto;margin-bottom:auto}
 }
