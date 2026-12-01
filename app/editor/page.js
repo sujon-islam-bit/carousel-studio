@@ -1691,9 +1691,11 @@ function EditorInner() {
               <div className="srow">
                 <label>Alignment</label>
                 <div className="chiprow" style={{ margin: 0 }}>
-                  <button className={`chipbtn${st.align === "" ? " on" : ""}`} onClick={() => setStyle({ align: "" })}>Default</button>
-                  <button className={`chipbtn${st.align === "left" ? " on" : ""}`} onClick={() => setStyle({ align: "left" })}>Baam</button>
-                  <button className={`chipbtn${st.align === "center" ? " on" : ""}`} onClick={() => setStyle({ align: "center" })}>Majhe</button>
+                  {[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, lbl]) => (
+                    <button key={v}
+                      className={`chipbtn${(st.align || ([3, 6, 7].includes(Number(slide.template)) ? "center" : "left")) === v ? " on" : ""}`}
+                      onClick={() => setStyle({ align: v })}>{lbl}</button>
+                  ))}
                 </div>
               </div>
               <div className="srow">
