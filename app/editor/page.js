@@ -136,7 +136,7 @@ function EditorInner() {
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
   const rafRef = useRef(0);
-  const [sheetH, setSheetH] = useState(45); // mobile bottom-sheet height, dvh
+  const [sheetH, setSheetH] = useState(86); // mobile bottom-sheet height, dvh (opens FULL)
   const [sheetDrag, setSheetDrag] = useState(false);
   const sheetRef = useRef(null);
   const [dlOpen, setDlOpen] = useState(false);
@@ -218,6 +218,7 @@ function EditorInner() {
     if (el === "body" && Number(s.template) === 5) return { x: 70, y: 80, w: 940, h: 430 };
     if (el === "cta" && Number(s.template) === 5) return { x: 70, y: 520, w: 940, h: 190 };
     const t = Number(s.template);
+    if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: Math.round(1350 * (Math.min(85, Math.max(10, st.endPhotoH ?? 46)) / 100)) };
     if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
     if (el === "inset" && t === 2) {
       const [cx, cy] = insetCenter(st);
@@ -237,7 +238,6 @@ function EditorInner() {
       const hg = headlineGeom(3, st);
       return { x: hg.x + (st.headlineX || 0) - 14, y: 800 + (st.headlineY || 0), w: hg.maxW + 28, h: 380 };
     }
-    if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: 621 };
     if (el === "headline" && t === 7) {
       const hg = headlineGeom(7, st);
       return { x: hg.x + (st.headlineX || 0) - 20, y: 660 + (st.headlineY || 0), w: hg.maxW + 40, h: 640 };
@@ -308,8 +308,16 @@ function EditorInner() {
     // tap candidate and decide at pointer-up (a real drag still moves the
     // photo when IT is selected, or swipes slides when it isn't).
     if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7)) {
-      tapRef.current = { x: pt.x, y: pt.y };
       if (sel !== "photo") {
+        // Background tap with another element selected: clear the
+        // selection IMMEDIATELY, on pointer-down. (The old up-based check
+        // measured drift in CANVAS px — 14 canvas px is only ~4 screen px
+        // at phone scale, so every real fingertip tap "moved too much"
+        // and the selection never cleared on Sujon's phone, while
+        // pixel-perfect test taps passed.) The gesture may continue as a
+        // slide swipe; it just no longer drags anything.
+        setSel(null);
+        tapRef.current = null;
         dragRef.current = null;
         swipeRef.current = { x: pt.x, y: pt.y, fired: false };
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -317,6 +325,8 @@ function EditorInner() {
       }
       // Photo already selected: fall through to the normal photo drag; a
       // clean tap (no real movement) toggles the selection off in onCvUp.
+      // tapRef carries CLIENT coords — the tap check is in screen px.
+      tapRef.current = { x: pt.x, y: pt.y, cx: e.clientX, cy: e.clientY };
     } else {
       tapRef.current = null;
     }
@@ -356,6 +366,11 @@ function EditorInner() {
     if (!d || !slide) return;
     const dx = pt.x - d.sx, dy = pt.y - d.sy;
     const s0 = d.st0;
+    if (d.mode === "split") {
+      // End Card: the boundary follows the finger — photo height in %.
+      setStyle({ endPhotoH: Math.round(clamp((pt.y / 1350) * 100, 15, 80) * 10) / 10 });
+      return;
+    }
     if (d.mode === "width") {
       if (d.el?.startsWith("free:") && d.el0) {
         const id = d.el.slice(5);
@@ -374,10 +389,17 @@ function EditorInner() {
       }
       return;
     }
-    if (d.mode === "lineheight") {
-      const lh = Math.round(clamp(d.lh0 + ((d.side === "b" ? dy : -dy) / 300), 0.95, 1.5) * 100) / 100;
-      if (d.el?.startsWith("free:")) updateEl(d.el.slice(5), { lh });
-      else setStyle({ lineHeight: lh });
+    if (d.mode === "rotate") {
+      // Angle of the pointer around the box centre, relative to the grab
+      // angle. Canvas coords (y down) match canvas rotation direction, so
+      // the delta applies directly. Snap to 0 within 3 degrees so straight
+      // text is easy to recover.
+      let deg = d.rot0 + ((Math.atan2(pt.y - d.cy, pt.x - d.cx) - d.a0) * 180) / Math.PI;
+      deg = ((deg + 540) % 360) - 180;
+      if (Math.abs(deg) < 3) deg = 0;
+      deg = Math.round(deg);
+      if (d.el?.startsWith("free:")) updateEl(d.el.slice(5), { rotate: deg });
+      else setStyle({ rotate: deg });
       return;
     }
     if (d.mode === "resize") {
@@ -396,6 +418,10 @@ function EditorInner() {
       if (d.el === "inset") {
         const [cx, cy] = insetCenter(s0);
         setStyle({ insetSize: Math.round(clamp(Math.hypot(pt.x - cx, pt.y - cy), 40, 420)) });
+      } else if (d.el === "photo") {
+        // End Card photo corner drag = zoom (bounded frame, like the media
+        // card's corner): down = zoom in, up = out. Focal point unchanged.
+        setStyle({ imgZoom: Math.round(clamp((s0.imgZoom || 1) + dy / 400, 1, 2.5) * 100) / 100 });
       } else if (d.el === "card" && d.box0) {
         const nw = Math.max(60, pt.x - d.box0.x);
         setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.3, 2) * 100) / 100 });
@@ -422,8 +448,11 @@ function EditorInner() {
     if (d.el === "photo") {
       const dims = dimsRef.current;
       if (!dims) return;
-      const sc = Math.max(1080 / dims.w, 1350 / dims.h) * (s0.imgZoom || 1);
-      const ow = dims.w * sc - 1080, oh = dims.h * sc - 1350;
+      // Pan inside the media frame: full canvas on covers, the photo strip
+      // (endPhotoH) on the End Card — same focal-point model as coverDraw.
+      const fh = Number(slide.template) === 7 ? Math.round(1350 * ((s0.endPhotoH ?? 46) / 100)) : 1350;
+      const sc = Math.max(1080 / dims.w, fh / dims.h) * (s0.imgZoom || 1);
+      const ow = dims.w * sc - 1080, oh = dims.h * sc - fh;
       const patch = {};
       if (ow > 1) patch.imgX = Math.round(clamp(s0.imgX - (dx / ow) * 100, 0, 100) * 10) / 10;
       if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
@@ -445,11 +474,12 @@ function EditorInner() {
     tapRef.current = null;
     if (tap && sel) {
       // It only counts as a deselect tap if the pointer barely moved —
-      // a drag (photo move / slide swipe) keeps the selection.
+      // a drag (photo move / slide swipe) keeps the selection. Measured
+      // in SCREEN px: canvas px made the threshold scale with the zoomed
+      // -out phone canvas (~4 screen px) and real taps never qualified.
       let isTap = true;
-      if (e && typeof e.clientX === "number" && mainRef.current) {
-        const pt = toCanvasPt(e);
-        isTap = Math.hypot(pt.x - tap.x, pt.y - tap.y) < 14;
+      if (e && typeof e.clientX === "number" && typeof tap.cx === "number") {
+        isTap = Math.hypot(e.clientX - tap.cx, e.clientY - tap.cy) < 12;
       }
       if (isTap) setSel(null);
     }
@@ -493,33 +523,50 @@ function EditorInner() {
     captureOv(e);
   }
 
-  // Line-height drag (top/bottom middle handles): dragging the bottom edge
-  // down — or the top edge up — spreads the lines; the reverse tightens.
-  // Headline -> style.lineHeight; free text -> el.lh.
-  function onLineHeightDown(e, side) {
+  // Rotate drag (Canva-style circular-arrow handle below the box): the
+  // element rotates around its box centre, following the pointer's angle.
+  // Headline -> style.rotate; free text -> el.rotate. Degrees, default 0.
+  function onRotateDown(e) {
     e.stopPropagation();
-    if (!slide) return;
+    if (!slide || !sel) return;
+    const box = elBox(sel);
+    if (!box) return;
     const pt = toCanvasPt(e);
     tapRef.current = null;
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const a0 = Math.atan2(pt.y - cy, pt.x - cx);
     if (sel === "headline") {
-      const st = styleOf(slide);
-      dragRef.current = { el: "headline", mode: "lineheight", side, sx: pt.x, sy: pt.y, st0: { ...st }, lh0: st.lineHeight ?? 1.06 };
+      dragRef.current = { el: "headline", mode: "rotate", cx, cy, a0, rot0: styleOf(slide).rotate || 0 };
     } else if (freeSel?.kind === "text") {
-      const base = HEADLINE_FONT_IDS.includes(freeSel.fontFamily || "Anton") ? 1.06 : 1.3;
-      dragRef.current = { el: sel, mode: "lineheight", side, sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) }, el0: { ...freeSel }, lh0: freeSel.lh ?? base };
+      dragRef.current = { el: sel, mode: "rotate", cx, cy, a0, rot0: freeSel.rotate || 0, el0: { ...freeSel } };
     } else return;
     captureOv(e);
   }
 
+  // End Card: drag the photo/black boundary (wide pill on the photo box's
+  // bottom edge). dragRef mode "split" — the move handler maps the pointer's
+  // canvas Y straight to endPhotoH %.
+  function onSplitDown(e) {
+    e.stopPropagation();
+    if (sel !== "photo" || !slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    dragRef.current = { el: "photo", mode: "split", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) } };
+    captureOv(e);
+  }
+
   // ---- Mobile bottom sheet (Canva-style) ----
-  // Snap heights in dvh: peek 16 / default 45 / expanded 82. Tapping the
-  // active category tab — or tapping the sheet handle — cycles
-  // 45 -> 82 -> 16 -> 45 (same rule for all 6 panels); switching panels
-  // resets to the default height. Dragging the handle moves the sheet
-  // freely and snaps to the nearest point on release.
-  const SHEET_SNAPS = [16, 45, 82];
+  // Snap heights in dvh: peek 16 / mid 45 / FULL 86. Sujon's rule
+  // (2026-12-02): tapping ANY bottom tab opens its panel FULLY (86);
+  // the sheet is then pulled down by its handle to give the canvas
+  // room, and pulled back up to full. Tapping the active tab — or
+  // tapping the handle — steps DOWN through the snaps
+  // 86 -> 45 -> 16 -> 86 (same rule for all 6 panels); switching
+  // panels always opens the new one fully. Dragging the handle moves
+  // the sheet freely and snaps to the nearest point on release.
+  const SHEET_SNAPS = [16, 45, 86];
   function cycleSheet() {
-    setSheetH((h) => (h < 30 ? 45 : h < 63 ? 82 : 16));
+    setSheetH((h) => (h > 60 ? 45 : h > 25 ? 16 : 86));
   }
   function onSheetDown(e) {
     const y0 = e.clientY;
@@ -527,14 +574,24 @@ function EditorInner() {
     const track = { moved: false };
     sheetRef.current = track;
     setSheetDrag(true);
+    // Pointer capture on the handle is LOAD-BEARING: when the panel
+    // content is scrollable (any height below full), Chrome otherwise
+    // hijacks the gesture for scrolling after the first move —
+    // pointercancel fires, no pointerup ever arrives, and the sheet
+    // froze mid-drag (Sujon's phone: the handle "didn't work", the
+    // panel just scrolled). Capture + touch-action:none on the handle
+    // and its pill keep the gesture ours; pointercancel is funnelled
+    // into the same finalize as pointerup as a safety net.
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
     const move = (ev) => {
       if (Math.abs(ev.clientY - y0) > 6) track.moved = true;
       const dh = ((y0 - ev.clientY) / window.innerHeight) * 100;
-      setSheetH(Math.min(84, Math.max(12, h0 + dh)));
+      setSheetH(Math.min(88, Math.max(12, h0 + dh)));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       setSheetDrag(false);
       sheetRef.current = null;
       if (!track.moved) cycleSheet();
@@ -542,6 +599,7 @@ function EditorInner() {
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   const showToast = (msg) => {
@@ -1340,7 +1398,7 @@ function EditorInner() {
       <nav className="catbar">
         {CATS.map((c) => (
           <button key={c.id} className={`catbtn${cat === c.id ? " on" : ""}`}
-            onClick={() => { if (cat === c.id) cycleSheet(); else { setCat(c.id); setSheetH(45); } }}>
+            onClick={() => { if (cat === c.id) cycleSheet(); else { setCat(c.id); setSheetH(86); } }}>
             {c.icon}<span>{c.label}</span>
           </button>
         ))}
@@ -1398,14 +1456,21 @@ function EditorInner() {
                   {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
+                  {sel === "photo" && [1, 2, 7].includes(Number(slide.template)) && (
+                    <span className="selhandle" onPointerDown={onHandleDown} />
+                  )}
+                  {sel === "photo" && Number(slide.template) === 7 && (
+                    <span className="selhandle-wide" onPointerDown={onSplitDown} />
+                  )}
                   {(sel === "headline" || freeSel?.kind === "text") && (<>
                     <span className="selhandle tl" onPointerDown={onHandleDown} />
                     <span className="selhandle tr" onPointerDown={onHandleDown} />
                     <span className="selhandle bl" onPointerDown={onHandleDown} />
                     <span className="selhandle-mid l" onPointerDown={(e) => onWidthDown(e, "l")} />
                     <span className="selhandle-mid r" onPointerDown={(e) => onWidthDown(e, "r")} />
-                    <span className="selhandle-mid t" onPointerDown={(e) => onLineHeightDown(e, "t")} />
-                    <span className="selhandle-mid b" onPointerDown={(e) => onLineHeightDown(e, "b")} />
+                    <span className="selhandle-rot" onPointerDown={onRotateDown} role="button" aria-label="Rotate">
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4.5a7.5 7.5 0 1 1-6.9 4.6" fill="none" stroke="#6C3CE9" strokeWidth="2.6" strokeLinecap="round" /><path d="M4.6 4.4v5.2h5.2" fill="none" stroke="#6C3CE9" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </span>
                   </>)}
                 </div>
               )}
@@ -1423,7 +1488,7 @@ function EditorInner() {
             ))}
             <button className="add" onClick={addSlide}>+</button>
           </div>
-          <button type="button" className="slide-dots" onClick={() => setCat("slide")} aria-label="Slides khulo">
+          <button type="button" className="slide-dots" onClick={() => { setCat("slide"); setSheetH(86); }} aria-label="Slides khulo">
             <span className="dots" aria-hidden="true">
               {slides.map((_, i) => <span key={i} className={`dot${i === current ? " on" : ""}`} />)}
             </span>
@@ -1431,7 +1496,7 @@ function EditorInner() {
           </button>
           <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
           {sel
-            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra, upor-nich dhore line gap koro" : ""}</div>
+            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra, gol handle dhore ghurao" : ""}{freeSel?.kind === "text" ? ", gol handle dhore ghurao" : ""}{sel === "photo" && Number(slide.template) === 7 ? ", corner dhore zoom, nicher handle dhore photo/black vag koro" : ""}{sel === "photo" && [1, 2].includes(Number(slide.template)) ? ", corner dhore zoom koro" : ""}</div>
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
@@ -1689,6 +1754,10 @@ function EditorInner() {
                   <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
                 </label>
               </div>
+            )}
+            {Number(slide.template) === 7 && (
+              <NumSlider label="Photo height" min={15} max={80} step={1} value={st.endPhotoH ?? 46}
+                onChange={(v) => setStyle({ endPhotoH: v })} display="%" />
             )}
             {needs.includes("image") && (<>
               <NumSlider label="Chobi zoom" min={1} max={2.5} step={0.05} value={st.imgZoom}
