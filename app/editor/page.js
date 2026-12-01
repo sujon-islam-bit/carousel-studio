@@ -347,6 +347,20 @@ function EditorInner() {
     setCurrent((c) => Math.min(c, next.length - 1));
   }
 
+  // Desktop keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl+Shift+Z / Ctrl+Y redo.
+  useEffect(() => {
+    function onKey(e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   useEffect(() => {
     if (slide && mainRef.current) renderSlide(mainRef.current, slide, accent);
   }, [slide, accent, slides]);
@@ -619,7 +633,7 @@ function EditorInner() {
         <button className="iconbtn" onClick={goHome} aria-label="Home" title="Home">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></svg>
         </button>
-        <div>
+        <div className="tb-title">
           <h1 style={{ fontSize: 21 }}>Editor — {tpl.name}</h1>
           <div className="sub">{name || "Notun carousel"} · {slides.length} slide</div>
         </div>
@@ -628,17 +642,17 @@ function EditorInner() {
           <span>{topStatus}</span>
         </div>
         <div className="spacer" />
-        <button className="btn" onClick={undo} disabled={!past.length}>↩ Undo</button>
-        <button className="btn" onClick={redo} disabled={!future.length}>↪ Redo</button>
-        <button className={`btn${guides ? " btn-main" : ""}`} onClick={() => setGuides(!guides)}>Guides</button>
-        <div className="toggle">
+        <button className="btn tb-act" onClick={undo} disabled={!past.length}>↩ Undo</button>
+        <button className="btn tb-act" onClick={redo} disabled={!future.length}>↪ Redo</button>
+        <button className={`btn tb-act${guides ? " btn-main" : ""}`} onClick={() => setGuides(!guides)}>Guides</button>
+        <div className="toggle tb-act">
           <button className={accent === "blue" ? "on" : ""} onClick={() => setAccent("blue")}>Nil</button>
           <button className={accent === "yellow" ? "on" : ""} onClick={() => setAccent("yellow")}>Holud</button>
         </div>
-        <button className="iconbtn" onClick={save} aria-label="Save" title="Save">
+        <button className="iconbtn tb-act" onClick={save} aria-label="Save" title="Save">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3" /><rect x="8" y="14" width="8" height="7" /></svg>
         </button>
-        <button className="iconbtn" onClick={() => setDlOpen(true)} aria-label="Download" title="Download">
+        <button className="iconbtn tb-act" onClick={() => setDlOpen(true)} aria-label="Download" title="Download">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M6 10l6 6 6-6" /><path d="M4 21h16" /></svg>
         </button>
         <button className="iconbtn iconbtn-main" onClick={() => setDlOpen(true)} aria-label="Export" title="Export">
@@ -668,6 +682,12 @@ function EditorInner() {
               </div>
               <div className="menu-info">Instagram Post (4:5) • 1080px × 1350px • {slides.length} slides</div>
               <div className="menu-list">
+                <button className="menu-row" disabled={!past.length} onClick={() => { setMenuOpen(false); undo(); }}>
+                  <svg {...svgP} width={19} height={19}><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg><span>Undo</span>
+                </button>
+                <button className="menu-row" disabled={!future.length} onClick={() => { setMenuOpen(false); redo(); }}>
+                  <svg {...svgP} width={19} height={19}><path d="m15 14 5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg><span>Redo</span>
+                </button>
                 <button className="menu-row" onClick={newProject}>
                   <svg {...svgP} width={19} height={19}><path d="M12 5v14M5 12h14" /></svg><span>Create new carousel</span>
                 </button>

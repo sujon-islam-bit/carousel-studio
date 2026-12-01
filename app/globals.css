@@ -285,3 +285,16 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .ed-layout .catpanel{order:3}
   .main.bare{padding-bottom:104px}
 }
+
+/* ---- Mobile: ONE slim top bar (Canva-clean) ---- */
+@media (max-width:900px){
+  .topbar{flex-wrap:nowrap;gap:8px;margin-bottom:14px}
+  .tb-act{display:none !important}
+  .tb-title{min-width:0;flex:0 1 auto}
+  .tb-title h1{font-size:15px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+  .tb-title .sub{display:none}
+  .savestatus{flex:none}
+  .savestatus span{display:none}
+  .menu-row:disabled{opacity:.45;cursor:default}
+}
+.menu-row:disabled{opacity:.45;cursor:default}
