@@ -99,6 +99,19 @@ function EditorInner() {
   const [dlScale, setDlScale] = useState(1); // 0.5×–2× output scale
   const [dlSel, setDlSel] = useState(new Set());
   const [dlBusy, setDlBusy] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameVal, setRenameVal] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [gridOpen, setGridOpen] = useState(false);
+  const uploadRef = useRef(null);
+  const loadedRef = useRef(false);
+  useEffect(() => {
+    if (!slides) return;
+    if (!loadedRef.current) { loadedRef.current = true; return; }
+    setDirty(true);
+  }, [slides]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
   const dragRef = useRef(null);
   const dimsRef = useRef(null);
@@ -427,17 +440,20 @@ function EditorInner() {
     let finalName = name;
     if (!projectId || !finalName) {
       finalName = window.prompt("Carousel er nam daw:", finalName || "Notun carousel");
-      if (!finalName) return;
+      if (!finalName) return false;
     }
-    if (projectId) {
-      const r = await fetch(`/api/projects/${projectId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: finalName, slides }),
-      });
-      if (r.ok) { setName(finalName); showToast("Save hoiche ✓"); }
-      else showToast("Save holo na");
-    } else {
+    setSaving(true);
+    try {
+      if (projectId) {
+        const r = await fetch(`/api/projects/${projectId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: finalName, slides }),
+        });
+        if (r.ok) { setName(finalName); setDirty(false); showToast("Save hoiche ✓"); return true; }
+        showToast("Save holo na");
+        return false;
+      }
       const r = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -447,10 +463,107 @@ function EditorInner() {
         const d = await r.json();
         setProjectId(d.project.id);
         setName(finalName);
+        setDirty(false);
         router.replace(`/editor?id=${d.project.id}`);
         showToast("Save hoiche ✓");
-      } else showToast("Save holo na");
+        return true;
+      }
+      showToast("Save holo na");
+      return false;
+    } finally {
+      setSaving(false);
     }
+  }
+
+  // ---- "…" menu actions ----
+  async function goHome() {
+    if (dirty) {
+      const ok = window.confirm("Save hoy nai emon change ache. OK dile age save kore home jabo; Cancel dile save na korei jabo.");
+      if (ok) {
+        const s = await save();
+        if (!s) return; // save cancel/fail hole home jabo na
+      }
+    }
+    router.push("/");
+  }
+
+  async function commitRename() {
+    const v = renameVal.trim();
+    setRenaming(false);
+    if (!v || v === name) return;
+    setName(v);
+    if (projectId) {
+      await fetch(`/api/projects/${projectId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: v, slides }),
+      });
+    }
+    showToast("Nam bodle geche ✓");
+  }
+
+  function newProject() {
+    if (dirty && !window.confirm("Save hoy nai emon change ache. Notun carousel khulba?")) return;
+    const s = blankSlide(1);
+    s.image = "/demo/demo-cover.jpg";
+    s.headline = "ANTHROPIC JUST PUT A *SPEED LIMIT* ON ITS OWN AI";
+    loadedRef.current = false;
+    setSlides([s]);
+    setCurrent(0);
+    setProjectId(null);
+    setName("");
+    setDirty(false);
+    setMenuOpen(false);
+    router.replace("/editor");
+    showToast("Notun carousel ✓");
+  }
+
+  async function makeCopy() {
+    const r = await fetch("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `${name || "Notun carousel"} (copy)`, slides }),
+    });
+    if (!r.ok) { showToast("Copy holo na"); return; }
+    const d = await r.json();
+    loadedRef.current = false;
+    setProjectId(d.project.id);
+    setName(d.project.name);
+    setSlides(d.project.slides);
+    setDirty(false);
+    setMenuOpen(false);
+    router.replace(`/editor?id=${d.project.id}`);
+    showToast("Copy khula hoiche ✓");
+  }
+
+  async function deleteProject() {
+    if (!window.confirm("Ei carousel delete korba? Undo hobe na.")) return;
+    if (projectId) await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
+    setMenuOpen(false);
+    router.push("/library");
+  }
+
+  function onMenuUpload(e) {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    readFile(f, (d) => {
+      setMenuOpen(false);
+      if (!slide.image) {
+        update({ image: d });
+        showToast("Chobi boshaiche ✓");
+      } else {
+        const s = blankSlide(Number(slide.template));
+        s.image = d;
+        setSlides((prev) => {
+          const nx = [...prev];
+          nx.splice(current + 1, 0, s);
+          return nx;
+        });
+        setCurrent(current + 1);
+        showToast("Notun slide e chobi geche ✓");
+      }
+    });
   }
 
   if (!slides || !slide) {
@@ -466,11 +579,15 @@ function EditorInner() {
   const isCover = [1, 2].includes(Number(slide.template));
   const isInner = [3, 4, 5, 6].includes(Number(slide.template));
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
+  const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const selBox = sel ? elBox(sel) : null;
 
   return (
     <Shell>
       <div className="topbar">
+        <button className="iconbtn" onClick={goHome} aria-label="Home" title="Home">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></svg>
+        </button>
         <div>
           <h1 style={{ fontSize: 21 }}>Editor — {tpl.name}</h1>
           <div className="sub">{name || "Notun carousel"} · {slides.length} slide</div>
@@ -492,6 +609,59 @@ function EditorInner() {
         <button className="iconbtn iconbtn-main" onClick={() => setDlOpen(true)} aria-label="Export" title="Export">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3" /><path d="M6 9l6-6 6 6" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
         </button>
+        <div className="menuwrap">
+          <button className="iconbtn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" title="Menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+          </button>
+          {menuOpen && (<>
+            <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
+            <div className="menu-sheet">
+              <div className="menu-name">
+                {renaming ? (
+                  <span className="menu-rename">
+                    <input value={renameVal} autoFocus
+                      onChange={(e) => setRenameVal(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") commitRename(); }} />
+                    <button className="iconbtn" onClick={commitRename} aria-label="Rename save">✓</button>
+                  </span>
+                ) : (<>
+                  <b>{name || "Notun carousel"}</b>
+                  <button className="menu-pencil" onClick={() => { setRenameVal(name || ""); setRenaming(true); }} aria-label="Rename">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3l4 4L8 20l-5 1 1-5z" /></svg>
+                  </button>
+                </>)}
+              </div>
+              <div className="menu-info">Instagram Post (4:5) • 1080px × 1350px • {slides.length} slides</div>
+              <div className="menu-list">
+                <button className="menu-row" onClick={newProject}>
+                  <svg {...svgP} width={19} height={19}><path d="M12 5v14M5 12h14" /></svg><span>Create new carousel</span>
+                </button>
+                <button className="menu-row" onClick={() => uploadRef.current?.click()}>
+                  <svg {...svgP} width={19} height={19}><path d="M12 17V5" /><path d="M6 11l6-6 6 6" /><path d="M4 21h16" /></svg><span>Upload files</span>
+                </button>
+                <button className="menu-row" onClick={makeCopy}>
+                  <svg {...svgP} width={19} height={19}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg><span>Make a copy</span>
+                </button>
+                <button className="menu-row" onClick={() => { setMenuOpen(false); setGridOpen(true); }}>
+                  <svg {...svgP} width={19} height={19}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg><span>View all slides</span>
+                </button>
+                <button className="menu-row" onClick={() => setGuides(!guides)}>
+                  <svg {...svgP} width={19} height={19}><path d="M4 3v18" /><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></svg><span>Rulers and guides</span><span className="menu-right">{guides ? "On" : "Off"}</span>
+                </button>
+                <button className="menu-row" onClick={async () => { await save(); }}>
+                  <svg {...svgP} width={19} height={19}><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3" /><rect x="8" y="14" width="8" height="7" /></svg><span>Save</span><span className="menu-right">{saveStatus}</span>
+                </button>
+                <button className="menu-row" onClick={() => { setMenuOpen(false); setDlOpen(true); }}>
+                  <svg {...svgP} width={19} height={19}><path d="M12 3v12" /><path d="M6 10l6 6 6-6" /><path d="M4 21h16" /></svg><span>Download</span>
+                </button>
+                <button className="menu-row danger" onClick={deleteProject}>
+                  <svg {...svgP} width={19} height={19}><path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /></svg><span>Delete project</span>
+                </button>
+              </div>
+            </div>
+          </>)}
+        </div>
+        <input ref={uploadRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onMenuUpload} />
       </div>
 
       <nav className="catbar">
@@ -791,6 +961,24 @@ function EditorInner() {
         )}
       </div>
       {toast && <div className="toast">{toast}</div>}
+
+      {gridOpen && (
+        <div className="dl-backdrop" onClick={() => setGridOpen(false)}>
+          <div className="dl-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="dl-head">
+              <button className="dl-back" onClick={() => setGridOpen(false)} aria-label="back">←</button>
+              <h3>Sob slides</h3>
+            </div>
+            <div className="dl-thumbs">
+              {slides.map((s, i) => (
+                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={i === current}
+                  onClick={() => { setCurrent(i); setGridOpen(false); }} />
+              ))}
+            </div>
+            <div className="dl-hint">Slide e tap korle oita editor e khulbe</div>
+          </div>
+        </div>
+      )}
 
       {dlOpen && (
         <div className="dl-backdrop" onClick={() => { if (!dlBusy) setDlOpen(false); }}>

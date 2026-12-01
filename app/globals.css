@@ -236,3 +236,24 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .catbtn{min-width:62px;min-height:56px;font-size:10.5px;padding:6px 7px}
   .tplgrid{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ---- "…" menu ---- */
+.menuwrap{position:relative;flex:none}
+.menu-backdrop{position:fixed;inset:0;z-index:55;background:transparent}
+.menu-sheet{position:absolute;right:0;top:52px;width:334px;background:#fff;border:1px solid #E6E6EB;border-radius:16px;box-shadow:0 22px 54px rgba(20,10,60,.22);padding:16px;z-index:56}
+.menu-name{display:flex;align-items:center;gap:8px;font-size:16.5px;color:#17131F}
+.menu-name b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-pencil{width:34px;height:34px;border-radius:9px;border:0;background:#F6F6F9;color:#3C3C46;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.menu-rename{display:flex;gap:8px;flex:1;align-items:center}
+.menu-rename input{flex:1;font-size:16px;padding:8px 10px;border:1.5px solid #E6E6EB;border-radius:9px;min-width:0}
+.menu-info{color:#71717E;font-size:12.5px;margin:6px 0 10px}
+.menu-list{display:flex;flex-direction:column}
+.menu-row{display:flex;align-items:center;gap:11px;width:100%;padding:10px 8px;border:0;background:none;border-radius:10px;font-size:14.5px;font-weight:600;color:#17131F;cursor:pointer;text-align:left;min-height:46px}
+.menu-row:hover{background:#F6F6F9}
+.menu-row svg{flex:none;color:#3C3C46}
+.menu-row.danger{color:#D92D20}
+.menu-row.danger svg{color:#D92D20}
+.menu-right{margin-left:auto;color:#71717E;font-size:12.5px;font-weight:600}
+@media (max-width:900px){
+  .menu-sheet{position:fixed;left:10px;right:10px;bottom:84px;top:auto;width:auto}
+}
