@@ -3,11 +3,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card" };
+const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA" };
 
 function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne, n, card = false, onMoveLeft, onMoveRight }) {
   const ref = useRef(null);
@@ -132,6 +132,7 @@ function EditorInner() {
   // ---- Canva-style direct canvas editing ----
   const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
   const [vidPlaying, setVidPlaying] = useState(true);
+  const [cutoutBusy, setCutoutBusy] = useState(false);
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
   const rafRef = useRef(0);
   const [dlOpen, setDlOpen] = useState(false);
@@ -190,7 +191,18 @@ function EditorInner() {
 
   function elBox(el, s = slide) {
     if (!s) return null;
+    if (typeof el === "string" && el.startsWith("free:")) {
+      const fe = (s.elements || []).find((e) => e.id === el.slice(5));
+      if (!fe) return null;
+      if (fe.kind === "text") {
+        const m = measureFreeText(fe);
+        return { x: fe.x, y: fe.y, w: m.w, h: m.h };
+      }
+      return { x: fe.cx - fe.w / 2, y: fe.cy - fe.h / 2, w: fe.w, h: fe.h };
+    }
     const st = styleOf(s);
+    if (el === "body" && Number(s.template) === 5) return { x: 70, y: 80, w: 940, h: 430 };
+    if (el === "cta" && Number(s.template) === 5) return { x: 70, y: 520, w: 940, h: 190 };
     const t = Number(s.template);
     if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
     if (el === "inset" && t === 2) {
@@ -214,6 +226,11 @@ function EditorInner() {
   function hitTest(px, py) {
     const t = Number(slide.template);
     const inside = (b, pad = 0) => b && px >= b.x - pad && px <= b.x + b.w + pad && py >= b.y - pad && py <= b.y + b.h + pad;
+    // Free elements draw on top — test them first, topmost (last) first.
+    const els = slide.elements || [];
+    for (let i = els.length - 1; i >= 0; i--) {
+      if (inside(elBox(`free:${els[i].id}`), 6)) return `free:${els[i].id}`;
+    }
     if (t === 2 && inside(elBox("inset"), 10)) return "inset";
     if (t === 1 || t === 2) {
       if (inside(elBox("handle"))) return "handle";
@@ -222,6 +239,10 @@ function EditorInner() {
     }
     if (inside(elBox("card"))) return "card";
     if (t === 3 && inside(elBox("headline"))) return "headline";
+    if (t === 5) {
+      if (inside(elBox("cta"))) return "cta";
+      if (inside(elBox("body"))) return "body";
+    }
     return null;
   }
 
@@ -237,6 +258,7 @@ function EditorInner() {
     dragRef.current = {
       el: sel, mode, sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(sel),
       size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+      el0: sel?.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === sel.slice(5)) } : null,
     };
     const ov = mainRef.current?.parentElement?.querySelector(".cv-overlay");
     if (ov && e.pointerId !== undefined) { try { ov.setPointerCapture(e.pointerId); } catch {} }
@@ -260,6 +282,7 @@ function EditorInner() {
     dragRef.current = {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
       size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+      el0: hit.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === hit.slice(5)) } : null,
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
   }
@@ -282,6 +305,18 @@ function EditorInner() {
     const dx = pt.x - d.sx, dy = pt.y - d.sy;
     const s0 = d.st0;
     if (d.mode === "resize") {
+      if (d.el?.startsWith("free:") && d.el0 && d.box0) {
+        const id = d.el.slice(5);
+        if (d.el0.kind === "text") {
+          updateEl(id, { size: Math.round(clamp(d.el0.size + dy, 20, 240)) });
+        } else {
+          const nw = Math.max(60, pt.x - d.box0.x);
+          const ratio = nw / d.box0.w;
+          const w = Math.round(clamp(d.el0.w * ratio, 60, 1600));
+          updateEl(id, { w, h: d.el0.shape === "circle" ? w : Math.round(clamp(d.el0.h * ratio, 60, 2000)) });
+        }
+        return;
+      }
       if (d.el === "inset") {
         const [cx, cy] = insetCenter(s0);
         setStyle({ insetSize: Math.round(clamp(Math.hypot(pt.x - cx, pt.y - cy), 40, 420)) });
@@ -290,6 +325,21 @@ function EditorInner() {
         setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.3, 2) * 100) / 100 });
       } else if (d.el === "headline") {
         setStyle({ headlineSize: Math.round(clamp((d.size0 || 100) + dy, 30, 240)) });
+      }
+      return;
+    }
+    if (d.el?.startsWith("free:") && d.el0) {
+      const id = d.el.slice(5);
+      if (d.el0.kind === "text") {
+        updateEl(id, {
+          x: Math.round(clamp(d.el0.x + dx, -200, 1080)),
+          y: Math.round(clamp(d.el0.y + dy, -80, 1350)),
+        });
+      } else {
+        updateEl(id, {
+          cx: Math.round(clamp(d.el0.cx + dx, 0, 1080)),
+          cy: Math.round(clamp(d.el0.cy + dy, 0, 1350)),
+        });
       }
       return;
     }
@@ -415,6 +465,9 @@ function EditorInner() {
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
+      else if (k === "c" && sel) { clipRef.current = sel; }
+      else if (k === "v" && clipRef.current) { e.preventDefault(); duplicateSelection(clipRef.current); }
+      else if (k === "d" && sel) { e.preventDefault(); duplicateSelection(sel); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -428,7 +481,7 @@ function EditorInner() {
   // gol inset), play it and repaint the canvas on rAF through the SAME
   // renderSlide path (per-canvas sequence guard intact). One render in
   // flight at a time; leaving the slide / pausing stops the loop.
-  const hasVideo = !!slide && ((slide.mediaType === "video" && !!slide.image) || (slide.mediaType2 === "video" && !!slide.image2));
+  const hasVideo = !!slide && ((slide.mediaType === "video" && !!slide.image) || (slide.mediaType2 === "video" && !!slide.image2) || (slide.elements || []).some((e) => e.kind === "image" && e.mediaType === "video" && e.src));
   useEffect(() => { setVidPlaying(true); }, [current]);
   useEffect(() => {
     if (!hasVideo || !slide) return;
@@ -438,6 +491,9 @@ function EditorInner() {
       const els = [];
       if (slide.mediaType === "video" && slide.image) { const v = await getVideoEl(slide.image); if (v) els.push(v); }
       if (slide.mediaType2 === "video" && slide.image2) { const v = await getVideoEl(slide.image2); if (v) els.push(v); }
+      for (const fe of slide.elements || []) {
+        if (fe.kind === "image" && fe.mediaType === "video" && fe.src) { const vf = await getVideoEl(fe.src); if (vf) els.push(vf); }
+      }
       if (stop || !els.length) return;
       for (const v of els) {
         v.loop = slide.videoLoop !== false;
@@ -473,6 +529,163 @@ function EditorInner() {
 
   const st = styleOf(slide);
   const setStyle = (patch) => update({ style: { ...styleOf(slide), ...patch } });
+
+  // ---- Free elements (duplication layer) ----
+  const elCounter = useRef(0);
+  const newElId = () => `f${Date.now().toString(36)}${(elCounter.current += 1)}`;
+  const freeEls = (s) => (s?.elements || []);
+  const freeSel = sel?.startsWith("free:") ? freeEls(slide).find((e) => e.id === sel.slice(5)) : null;
+  const selName = sel?.startsWith("free:")
+    ? (freeSel?.kind === "text" ? "Free Text" : "Free Image")
+    : ELNAMES[sel];
+  function updateEl(id, patch) {
+    setSlides((prev) => prev.map((s, i) => (i === current
+      ? { ...s, elements: freeEls(s).map((el) => (el.id === id ? { ...el, ...patch } : el)) }
+      : s)));
+  }
+  function addEl(el) {
+    setSlides((prev) => prev.map((s, i) => (i === current
+      ? { ...s, elements: [...freeEls(s), el] }
+      : s)));
+    setSel(`free:${el.id}`);
+  }
+  function deleteEl(id) {
+    setSlides((prev) => prev.map((s, i) => (i === current
+      ? { ...s, elements: freeEls(s).filter((el) => el.id !== id) }
+      : s)));
+    setSel(null);
+  }
+
+  // ---- Copy / duplicate (Canva behaviour): a copy becomes a FREE element ----
+  const clipRef = useRef(null);
+  const uploadTargetRef = useRef(null);
+  const quickUploadRef = useRef(null);
+
+  function duplicateSelection(target = sel) {
+    if (!target || !slide) return;
+    const stl = styleOf(slide);
+    if (target.startsWith("free:")) {
+      const src = freeEls(slide).find((e) => e.id === target.slice(5));
+      if (!src) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = newElId();
+      if (copy.kind === "text") { copy.x += 36; copy.y += 36; }
+      else { copy.cx += 36; copy.cy += 36; }
+      addEl(copy);
+      showToast("Copy hoiche ✓");
+      return;
+    }
+    if (target === "headline") {
+      if (Number(slide.template) === 3) {
+        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 70, y: 815 + (stl.headlineY || 0) + 36, size: stl.headlineSize || 84, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: 940 });
+      } else {
+        const L = measureCover(slide);
+        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 54 + (stl.headlineX || 0) + 36, y: L.topY + 36, size: L.size, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: 972 });
+      }
+      showToast("Headline copy hoiche ✓");
+      return;
+    }
+    if (target === "handle") {
+      addEl({ id: newElId(), kind: "text", text: stl.handle || "", x: 320, y: 260, size: stl.handleSize || 46, color: "#F2F0EB", opacity: 100, caps: false, fontFamily: "SerifIt", maxW: 700 });
+      showToast("Handle Line copy hoiche ✓");
+      return;
+    }
+    if (target === "body") {
+      addEl({ id: newElId(), kind: "text", text: slide.bodyText || "", x: 90, y: 140, size: stl.bodySize || 41, color: "#F2F2F0", opacity: 100, caps: false, fontFamily: "LSans", maxW: 940 });
+      showToast("Body copy hoiche ✓");
+      return;
+    }
+    if (target === "cta") {
+      addEl({ id: newElId(), kind: "text", text: slide.ctaText || "", x: 90, y: 580, size: (stl.bodySize || 41) + 2, color: "#FFFFFF", opacity: 100, caps: false, fontFamily: "LSansB", maxW: 940 });
+      showToast("CTA copy hoiche ✓");
+      return;
+    }
+    if (target === "inset") {
+      if (!slide.image2) { showToast("Gol chobi nai — age upload koro"); return; }
+      const [cx, cy] = insetCenter(stl);
+      addEl({ id: newElId(), kind: "image", src: slide.image2, mediaType: slide.mediaType2 || "image", shape: "circle", cx: cx + 44, cy: cy + 44, w: stl.insetSize * 2, h: stl.insetSize * 2, corner: 28, ring: !!stl.insetRing });
+      showToast("Gol chobi copy hoiche ✓");
+      return;
+    }
+    if (target === "photo" || target === "card") {
+      if (!slide.image) { showToast("Media nai — age upload koro"); return; }
+      if (target === "photo") {
+        addEl({ id: newElId(), kind: "image", src: slide.image, mediaType: slide.mediaType || "image", shape: "rect", cx: 540, cy: 675, w: 560, h: 700, corner: 28, ring: false });
+      } else {
+        const r = cardRect(Number(slide.template), stl);
+        if (!r) return;
+        addEl({ id: newElId(), kind: "image", src: slide.image, mediaType: slide.mediaType || "image", shape: "rect", cx: r.x + r.w / 2 + 36, cy: r.y + r.h / 2 + 36, w: r.w, h: r.h, corner: stl.cardRadius, ring: false });
+      }
+      showToast("Media copy hoiche ✓");
+    }
+  }
+
+  function duplicateSub() {
+    if (!slide) return;
+    const stl = styleOf(slide);
+    const y = Number(slide.template) === 3
+      ? 815 + (stl.headlineY || 0) + 300
+      : measureCover(slide).topY + measureCover(slide).blockH + 28;
+    addEl({ id: newElId(), kind: "text", text: slide.subheadline || "", x: 70, y, size: stl.subSize || 52, color: stl.subColor || "#FFFFFF", opacity: stl.subOpacity ?? 85, caps: !!stl.subCaps, fontFamily: stl.fontFamily || "Anton", maxW: 940 });
+    showToast("Subheadline copy hoiche ✓");
+  }
+
+  // Inset layer "behind": generate a subject cutout of the cover photo ONCE
+  // (on-device, @imgly/background-removal), cache it on the slide keyed to
+  // the photo. Any failure leaves the inset on top with a plain note.
+  async function enableBehind() {
+    if (!slide?.image) { showToast("Age cover photo dao"); return; }
+    if (slide.mediaType === "video") { showToast("Video cover a pichone layer hobe na"); return; }
+    const key = mediaKey(slide.image);
+    if (slide.cutout && slide.cutoutKey === key) { setStyle({ insetLayer: "behind" }); return; }
+    setCutoutBusy(true);
+    try {
+      const { removeBackground } = await import("@imgly/background-removal");
+      const srcBlob = await (await fetch(slide.image)).blob();
+      // Model files are served locally from /imgly-data (no CDN download —
+      // works offline and in restricted networks); small model + CPU.
+      const out = await removeBackground(srcBlob, {
+        publicPath: `${window.location.origin}/imgly-data/`,
+        model: "small",
+        device: "cpu",
+        output: { format: "image/png", quality: 1 },
+      });
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(out);
+      });
+      update({ cutout: dataUrl, cutoutKey: key });
+      setStyle({ insetLayer: "behind" });
+      showToast("Character cutout ready ✓");
+    } catch (err) {
+      console.error("cutout failed", err);
+      showToast("Cutout holo na — inset uporei thaklo");
+    } finally {
+      setCutoutBusy(false);
+    }
+  }
+
+  // Quick-bar upload: one hidden input, target decided by the button pressed.
+  function openQuickUpload(kind, id) {
+    uploadTargetRef.current = { kind, id };
+    quickUploadRef.current?.click();
+  }
+  function onQuickUpload(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    const t = uploadTargetRef.current;
+    const mt = f.type?.startsWith("video/") ? "video" : "image";
+    readFile(f, (d) => {
+      if (!t) return;
+      if (t.kind === "main") update({ image: d, mediaType: mt });
+      else if (t.kind === "inset") update({ image2: d, mediaType2: mt });
+      else if (t.kind === "free") updateEl(t.id, { src: d, mediaType: mt });
+      showToast("Media bodlaiche ✓");
+    });
+  }
 
   function readFile(file, cb) {
     if (!file) return;
@@ -888,6 +1101,7 @@ function EditorInner() {
           </>)}
         </div>
         <input ref={uploadRef} type="file" accept="image/*,video/*" style={{ display: "none" }} onChange={onMenuUpload} />
+        <input ref={quickUploadRef} type="file" accept="image/*,video/*" style={{ display: "none" }} onChange={onQuickUpload} />
       </div>
 
       <nav className="catbar">
@@ -916,10 +1130,18 @@ function EditorInner() {
                   left: `${(selBox.x / 1080) * 100}%`, top: `${(selBox.y / 1350) * 100}%`,
                   width: `${(selBox.w / 1080) * 100}%`, height: `${(selBox.h / 1350) * 100}%`,
                 }}>
-                  <span className="selname">{ELNAMES[sel]}</span>
+                  <span className="selname">{selName}</span>
                   <span className="selbar" style={sel === "photo" ? { top: 6, left: 6 } : undefined}
                     onPointerDown={(e) => e.stopPropagation()}>
-                    {sel === "photo" && <button onClick={() => setStyle({ imgX: 50, imgY: 50 })}>Reset position</button>}
+                    <button onClick={() => duplicateSelection()}>Copy</button>
+                    {sel === "headline" && st.subShow && !!(slide.subheadline || "").trim() && (
+                      <button onClick={duplicateSub}>Copy sub</button>
+                    )}
+                    {sel === "photo" && (<>
+                      <button onClick={() => setStyle({ imgX: 50, imgY: 50 })}>Reset position</button>
+                      <button onClick={() => openQuickUpload("main")}>Upload</button>
+                      {slide.image && <button onClick={() => update({ image: "", mediaType: "image" })}>Clear</button>}
+                    </>)}
                     {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
                     {sel === "handle" && (<>
                       <button onClick={() => setStyle({ handleOffset: 0 })}>Reset position</button>
@@ -927,11 +1149,20 @@ function EditorInner() {
                     </>)}
                     {sel === "inset" && (<>
                       <button onClick={() => setStyle({ insetCX: null, insetCY: null })}>Reset position</button>
-                      {slide.image2 && <button onClick={() => update({ image2: "" })}>Delete photo</button>}
+                      <button onClick={() => openQuickUpload("inset")}>Image upload</button>
+                      {slide.image2 && <button onClick={() => update({ image2: "", mediaType2: "image" })}>Delete</button>}
                     </>)}
-                    {sel === "card" && <button onClick={() => setStyle({ cardX: 0, cardY: 0 })}>Reset position</button>}
+                    {sel === "card" && (<>
+                      <button onClick={() => setStyle({ cardX: 0, cardY: 0 })}>Reset position</button>
+                      <button onClick={() => openQuickUpload("main")}>Upload</button>
+                      {slide.image && <button onClick={() => update({ image: "", mediaType: "image" })}>Clear</button>}
+                    </>)}
+                    {freeSel && (<>
+                      {freeSel.kind === "image" && <button onClick={() => openQuickUpload("free", freeSel.id)}>Upload</button>}
+                      <button onClick={() => deleteEl(freeSel.id)}>Delete</button>
+                    </>)}
                   </span>
-                  {(sel === "inset" || sel === "card" || sel === "headline") && (
+                  {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
                 </div>
@@ -958,7 +1189,7 @@ function EditorInner() {
           </button>
           <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
           {sel
-            ? <div className="sub selhint">Selected: {ELNAMES[sel]} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline") ? ", corner dhore boro/choto koro" : ""}</div>
+            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}</div>
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
@@ -983,6 +1214,23 @@ function EditorInner() {
           </>)}
 
           {cat === "text" && (<>
+            {freeSel?.kind === "text" && (
+              <div className="field">
+                <label>Free Text (copy kora element)</label>
+                <textarea rows={3} value={freeSel.text} onChange={(e) => updateEl(freeSel.id, { text: e.target.value })} />
+                <NumSlider label="Size" min={20} max={240} step={2} value={freeSel.size}
+                  onChange={(v) => updateEl(freeSel.id, { size: v })} display="px" />
+                <div className="srow">
+                  <label>Rong</label>
+                  <input type="color" value={freeSel.color || "#FFFFFF"} onChange={(e) => updateEl(freeSel.id, { color: e.target.value })} />
+                  <span className="val">{freeSel.color}</span>
+                </div>
+                <NumSlider label="Opacity" min={10} max={100} step={1} value={freeSel.opacity ?? 100}
+                  onChange={(v) => updateEl(freeSel.id, { opacity: v })} display="%" />
+                <Toggle label="SOB CAPS" on={!!freeSel.caps} onClick={() => updateEl(freeSel.id, { caps: !freeSel.caps })} />
+                <button className="btn danger" style={{ width: "100%" }} onClick={() => deleteEl(freeSel.id)}>Delete element</button>
+              </div>
+            )}
             {needs.includes("headline") && (
               <div className="field">
                 <label>Headline</label>
@@ -1139,6 +1387,34 @@ function EditorInner() {
           </>)}
 
           {cat === "photo" && (<>
+            {freeSel?.kind === "image" && (
+              <div className="field">
+                <label>Free Image (copy kora element)</label>
+                <div className="chiprow" style={{ marginBottom: 10 }}>
+                  <button className={`chipbtn${freeSel.shape === "circle" ? " on" : ""}`} onClick={() => updateEl(freeSel.id, { shape: "circle", h: freeSel.w })}>Gol</button>
+                  <button className={`chipbtn${freeSel.shape === "rect" ? " on" : ""}`} onClick={() => updateEl(freeSel.id, { shape: "rect" })}>Rect</button>
+                  <button className="chipbtn" onClick={() => openQuickUpload("free", freeSel.id)}>Replace image</button>
+                </div>
+                <NumSlider label="Size (width)" min={60} max={1400} step={4} value={freeSel.w}
+                  onChange={(v) => updateEl(freeSel.id, freeSel.shape === "circle" ? { w: v, h: v } : { w: v })} display="px" />
+                {freeSel.shape === "rect" && (
+                  <NumSlider label="Height" min={60} max={1800} step={4} value={freeSel.h}
+                    onChange={(v) => updateEl(freeSel.id, { h: v })} display="px" />
+                )}
+                <NumSlider label="Centre X" min={0} max={1080} step={2} value={freeSel.cx}
+                  onChange={(v) => updateEl(freeSel.id, { cx: v })} display="px" />
+                <NumSlider label="Centre Y" min={0} max={1350} step={2} value={freeSel.cy}
+                  onChange={(v) => updateEl(freeSel.id, { cy: v })} display="px" />
+                {freeSel.shape === "circle" && (
+                  <Toggle label="White ring" on={!!freeSel.ring} onClick={() => updateEl(freeSel.id, { ring: !freeSel.ring })} />
+                )}
+                {freeSel.shape === "rect" && (
+                  <NumSlider label="Kona (radius)" min={0} max={80} step={2} value={freeSel.corner ?? 28}
+                    onChange={(v) => updateEl(freeSel.id, { corner: v })} display="px" />
+                )}
+                <button className="btn danger" style={{ width: "100%" }} onClick={() => deleteEl(freeSel.id)}>Delete element</button>
+              </div>
+            )}
             {needs.includes("image") && (
               <div className="field">
                 <label>{Number(slide.template) === 2 ? "Main media" : "Media"}</label>
@@ -1242,6 +1518,20 @@ function EditorInner() {
                 </div>
               </div>
               <Toggle label="Gol ring" on={st.insetRing} onClick={() => setStyle({ insetRing: !st.insetRing })} />
+              <div className="srow">
+                <label>Layer</label>
+                <div className="chiprow" style={{ margin: 0 }}>
+                  <button className={`chipbtn${st.insetLayer !== "behind" ? " on" : ""}`}
+                    onClick={() => setStyle({ insetLayer: "top" })}>Upor</button>
+                  <button className={`chipbtn${st.insetLayer === "behind" ? " on" : ""}`}
+                    disabled={cutoutBusy} onClick={enableBehind}>
+                    {cutoutBusy ? "Character kata hocche…" : "Character er pichone"}
+                  </button>
+                </div>
+              </div>
+              {st.insetLayer === "behind" && (
+                <p className="sub">Character circle er upore — circle pichon theke ber hoye thakbe. Cover photo bodlaile abar banate hobe.</p>
+              )}
             </>)}
             {[3, 4, 5].includes(Number(slide.template)) && (<>
               <NumSlider label="Card size" min={0.6} max={1.05} step={0.01} value={st.cardScale}

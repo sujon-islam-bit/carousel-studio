@@ -8,6 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "@imgly/background-removal": "^1.7.0",
+    "@imgly/background-removal-data": "^1.4.5",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
