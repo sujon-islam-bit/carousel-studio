@@ -3,7 +3,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf } from "@/lib/templates";
-import { renderSlide, ensureFonts } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect } from "@/lib/render";
+import { makeZip, canvasToBytes } from "@/lib/zip";
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card" };
 
 function Thumb({ slide, accent, active, onClick }) {
   const ref = useRef(null);
@@ -13,6 +17,20 @@ function Thumb({ slide, accent, active, onClick }) {
   return (
     <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide">
       <canvas ref={ref} width={1080} height={1350} />
+    </button>
+  );
+}
+
+function DlThumb({ slide, accent, n, on, onClick }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) renderSlide(ref.current, slide, accent);
+  }, [slide, accent]);
+  return (
+    <button type="button" className={`dl-thumb${on ? " on" : ""}`} onClick={onClick} aria-label={`slide ${n}`}>
+      <canvas ref={ref} width={1080} height={1350} />
+      <span className="n">{n}</span>
+      {on && <span className="tick">✓</span>}
     </button>
   );
 }
@@ -74,6 +92,142 @@ function EditorInner() {
   const prevRef = useRef(null);
   const restoringRef = useRef(false);
   const slide = slides?.[current];
+
+  // ---- Canva-style direct canvas editing ----
+  const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
+  const [dlOpen, setDlOpen] = useState(false);
+  const [dlFormat, setDlFormat] = useState("png");
+  const [dlQualityMode, setDlQualityMode] = useState("high"); // high=92 | compress=70
+  const [dlScale, setDlScale] = useState(1); // 0.5×–2× output scale
+  const [dlSel, setDlSel] = useState(new Set());
+  const [dlBusy, setDlBusy] = useState("");
+  useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
+  const dragRef = useRef(null);
+  const dimsRef = useRef(null);
+  useEffect(() => { setSel(null); }, [current]);
+  useEffect(() => {
+    dimsRef.current = null;
+    if (!slide?.image) return;
+    const im = new Image();
+    im.onload = () => { dimsRef.current = { w: im.naturalWidth, h: im.naturalHeight }; };
+    im.src = slide.image;
+  }, [slide?.image]);
+
+  function elBox(el, s = slide) {
+    if (!s) return null;
+    const st = styleOf(s);
+    const t = Number(s.template);
+    if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
+    if (el === "inset" && t === 2) {
+      const [cx, cy] = insetCenter(st);
+      const r = st.insetSize;
+      return { x: cx - r, y: cy - r, w: r * 2, h: r * 2 };
+    }
+    if (el === "handle" && (t === 1 || t === 2)) {
+      const L = measureCover(s);
+      return { x: 16, y: L.handleY - 6, w: 1048, h: 68 };
+    }
+    if (el === "headline" && (t === 1 || t === 2)) {
+      const L = measureCover(s);
+      return { x: 36, y: L.topY - 6, w: 1008, h: L.blockH + 18 };
+    }
+    if (el === "headline" && t === 3) return { x: 56, y: 800 + (st.headlineY || 0), w: 968, h: 380 };
+    if (el === "card") return cardRect(t, st);
+    return null;
+  }
+
+  function hitTest(px, py) {
+    const t = Number(slide.template);
+    const inside = (b, pad = 0) => b && px >= b.x - pad && px <= b.x + b.w + pad && py >= b.y - pad && py <= b.y + b.h + pad;
+    if (t === 2 && inside(elBox("inset"), 10)) return "inset";
+    if (t === 1 || t === 2) {
+      if (inside(elBox("handle"))) return "handle";
+      if (inside(elBox("headline"))) return "headline";
+      return "photo";
+    }
+    if (inside(elBox("card"))) return "card";
+    if (t === 3 && inside(elBox("headline"))) return "headline";
+    return null;
+  }
+
+  function toCanvasPt(e) {
+    const rect = mainRef.current.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) * (1080 / rect.width), y: (e.clientY - rect.top) * (1350 / rect.height) };
+  }
+
+  function startDrag(e, mode) {
+    const pt = toCanvasPt(e);
+    const st = styleOf(slide);
+    const t = Number(slide.template);
+    dragRef.current = {
+      el: sel, mode, sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(sel),
+      size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+    };
+    const ov = mainRef.current?.parentElement?.querySelector(".cv-overlay");
+    if (ov && e.pointerId !== undefined) { try { ov.setPointerCapture(e.pointerId); } catch {} }
+  }
+
+  function onCvDown(e) {
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    const hit = hitTest(pt.x, pt.y);
+    setSel(hit);
+    if (!hit) return;
+    const st = styleOf(slide);
+    const t = Number(slide.template);
+    dragRef.current = {
+      el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
+      size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+  }
+
+  function onCvMove(e) {
+    const d = dragRef.current;
+    if (!d || !slide) return;
+    const pt = toCanvasPt(e);
+    const dx = pt.x - d.sx, dy = pt.y - d.sy;
+    const s0 = d.st0;
+    if (d.mode === "resize") {
+      if (d.el === "inset") {
+        const [cx, cy] = insetCenter(s0);
+        setStyle({ insetSize: Math.round(clamp(Math.hypot(pt.x - cx, pt.y - cy), 40, 420)) });
+      } else if (d.el === "card" && d.box0) {
+        const nw = Math.max(60, pt.x - d.box0.x);
+        setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.3, 2) * 100) / 100 });
+      } else if (d.el === "headline") {
+        setStyle({ headlineSize: Math.round(clamp((d.size0 || 100) + dy, 30, 240)) });
+      }
+      return;
+    }
+    if (d.el === "photo") {
+      const dims = dimsRef.current;
+      if (!dims) return;
+      const sc = Math.max(1080 / dims.w, 1350 / dims.h) * (s0.imgZoom || 1);
+      const ow = dims.w * sc - 1080, oh = dims.h * sc - 1350;
+      const patch = {};
+      if (ow > 1) patch.imgX = Math.round(clamp(s0.imgX - (dx / ow) * 100, 0, 100) * 10) / 10;
+      if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
+      if (Object.keys(patch).length) setStyle(patch);
+    } else if (d.el === "headline") {
+      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, 600)) });
+    } else if (d.el === "handle") {
+      setStyle({ handleOffset: Math.round(clamp((s0.handleOffset || 0) + dy, -200, 200)) });
+    } else if (d.el === "inset") {
+      const [cx0, cy0] = insetCenter(s0);
+      setStyle({ insetCX: Math.round(clamp(cx0 + dx, 0, 1080)), insetCY: Math.round(clamp(cy0 + dy, 0, 1350)) });
+    } else if (d.el === "card") {
+      setStyle({ cardX: Math.round(clamp((s0.cardX || 0) + dx, -500, 500)), cardY: Math.round(clamp((s0.cardY || 0) + dy, -700, 700)) });
+    }
+  }
+
+  function onCvUp() { dragRef.current = null; }
+
+  function onHandleDown(e) {
+    e.stopPropagation();
+    if (!sel || !slide) return;
+    startDrag(e, "resize");
+  }
 
   const showToast = (msg) => {
     setToast(msg);
@@ -213,20 +367,62 @@ function EditorInner() {
     showToast("Style sob slide e boshaiche ✓");
   }
 
-  async function downloadOne(i) {
-    const c = document.createElement("canvas");
-    await renderSlide(c, slides[i], accent);
+  // ---- Canva-style download flow ----
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = c.toDataURL("image/png");
-    a.download = `slide-${i + 1}.png`;
+    a.href = url;
+    a.download = filename;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
-  async function downloadAll() {
-    for (let i = 0; i < slides.length; i++) {
-      await downloadOne(i);
-      await new Promise((r) => setTimeout(r, 450));
+
+  async function renderScaled(slide) {
+    const tmp = document.createElement("canvas");
+    await renderSlide(tmp, slide, accent);
+    if (dlScale === 1) return tmp;
+    const out = document.createElement("canvas");
+    out.width = Math.round(1080 * dlScale);
+    out.height = Math.round(1350 * dlScale);
+    const ctx = out.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(tmp, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  async function doDownload() {
+    const idxs = [...dlSel].sort((a, b) => a - b);
+    if (!idxs.length || dlBusy) return;
+    const ext = dlFormat;
+    const quality = dlQualityMode === "high" ? 92 : 70;
+    try {
+      if (idxs.length === 1) {
+        setDlBusy(`Slide ${idxs[0] + 1} render hoiteche…`);
+        const c = await renderScaled(slides[idxs[0]]);
+        const bytes = await canvasToBytes(c, dlFormat, quality);
+        triggerDownload(
+          new Blob([bytes], { type: dlFormat === "jpg" ? "image/jpeg" : "image/png" }),
+          `slide-${idxs[0] + 1}.${ext}`
+        );
+      } else {
+        const files = [];
+        for (const i of idxs) {
+          setDlBusy(`Slide ${i + 1} of ${slides.length}…`);
+          const c = await renderScaled(slides[i]);
+          files.push({ name: `slide-${i + 1}.${ext}`, data: await canvasToBytes(c, dlFormat, quality) });
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        setDlBusy("ZIP banano hoiteche…");
+        const base = (name || "carousel").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "carousel";
+        triggerDownload(makeZip(files), `${base}.zip`);
+      }
+      setDlBusy("Done ✓");
+      showToast("Download hoiche ✓");
+      setTimeout(() => { setDlOpen(false); setDlBusy(""); }, 800);
+    } catch {
+      setDlBusy("");
+      showToast("Download fail hoiche");
     }
-    showToast("Sob slide download hoiche");
   }
 
   async function save() {
@@ -273,6 +469,7 @@ function EditorInner() {
   const isInner = [3, 4, 5, 6].includes(Number(slide.template));
   const grp = (id) => openGroup === id;
   const tog = (id) => setOpenGroup(grp(id) ? "" : id);
+  const selBox = sel ? elBox(sel) : null;
 
   return (
     <Shell>
@@ -290,7 +487,12 @@ function EditorInner() {
           <button className={accent === "yellow" ? "on" : ""} onClick={() => setAccent("yellow")}>Holud</button>
         </div>
         <button className="btn hide-m" onClick={save}>Save</button>
-        <button className="btn btn-main hide-m" onClick={downloadAll}>Download sob</button>
+        <button className="iconbtn hide-m" onClick={() => setDlOpen(true)} aria-label="Download" title="Download">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M6 10l6 6 6-6" /><path d="M4 21h16" /></svg>
+        </button>
+        <button className="iconbtn iconbtn-main hide-m" onClick={() => setDlOpen(true)} aria-label="Export" title="Export">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3" /><path d="M6 9l6-6 6 6" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
+        </button>
       </div>
 
       <div className="ed-layout">
@@ -302,6 +504,21 @@ function EditorInner() {
                 <div className="g-box" /><div className="g-v" /><div className="g-h" />
               </div>
             )}
+            <div className="cv-overlay"
+              onPointerDown={onCvDown} onPointerMove={onCvMove}
+              onPointerUp={onCvUp} onPointerCancel={onCvUp}>
+              {sel && selBox && (
+                <div className="selbox" style={{
+                  left: `${(selBox.x / 1080) * 100}%`, top: `${(selBox.y / 1350) * 100}%`,
+                  width: `${(selBox.w / 1080) * 100}%`, height: `${(selBox.h / 1350) * 100}%`,
+                }}>
+                  <span className="selname">{ELNAMES[sel]}</span>
+                  {(sel === "inset" || sel === "card" || sel === "headline") && (
+                    <span className="selhandle" onPointerDown={onHandleDown} />
+                  )}
+                </div>
+              )}
+            </div>
           </div>
           <div className="slides">
             {slides.map((s, i) => (
@@ -310,6 +527,9 @@ function EditorInner() {
             <button className="add" onClick={addSlide}>+</button>
           </div>
           <div className="sub">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
+          {sel
+            ? <div className="sub selhint">Selected: {ELNAMES[sel]} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline") ? ", corner dhore boro/choto koro" : ""}</div>
+            : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
         <aside className="panel">
@@ -493,7 +713,7 @@ function EditorInner() {
                 <label>Gol jayga</label>
                 <div className="chiprow" style={{ margin: 0 }}>
                   {[["tl", "Upor-Baam"], ["tr", "Upor-Daan"], ["bl", "Nich-Baam"], ["br", "Nich-Daan"]].map(([v, lbl]) => (
-                    <button key={v} className={`chipbtn${st.insetPos === v ? " on" : ""}`} onClick={() => setStyle({ insetPos: v })}>{lbl}</button>
+                    <button key={v} className={`chipbtn${st.insetPos === v && st.insetCX == null ? " on" : ""}`} onClick={() => setStyle({ insetPos: v, insetCX: null, insetCY: null })}>{lbl}</button>
                   ))}
                 </div>
               </div>
@@ -532,7 +752,7 @@ function EditorInner() {
             <div className="row" style={{ marginBottom: 9 }}>
               <button className="btn" onClick={dupSlide}>Copy</button>
               <button className="btn danger" onClick={delSlide}>Muchho</button>
-              <button className="btn btn-main" onClick={() => downloadOne(current)}>PNG</button>
+              <button className="btn btn-main" onClick={() => setDlOpen(true)}>Download</button>
             </div>
             <button className="btn" style={{ width: "100%", marginBottom: 9 }} onClick={applyStyleToAll}>
               Style sob slide e lagaw
@@ -546,10 +766,61 @@ function EditorInner() {
 
       <div className="mobilebar">
         <button className="btn" onClick={save}>Save</button>
-        <button className="btn" onClick={() => downloadOne(current)}>PNG</button>
-        <button className="btn btn-main" onClick={downloadAll}>Download sob</button>
+        <button className="btn btn-main" onClick={() => setDlOpen(true)}>Download</button>
       </div>
       {toast && <div className="toast">{toast}</div>}
+
+      {dlOpen && (
+        <div className="dl-backdrop" onClick={() => { if (!dlBusy) setDlOpen(false); }}>
+          <div className="dl-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="dl-head">
+              <button className="dl-back" onClick={() => { if (!dlBusy) setDlOpen(false); }} aria-label="back">←</button>
+              <h3>Download</h3>
+            </div>
+            <div className="dl-label">File type</div>
+            <button className="dl-typerow" onClick={() => setDlFormat(dlFormat === "png" ? "jpg" : "png")}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6C3CE9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5-9 9" /></svg>
+              <span className="dl-type-name">{dlFormat.toUpperCase()}</span>
+              {dlFormat === "png" && <span className="dl-pill">Suggested</span>}
+              <svg className="dl-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717E" strokeWidth="2.2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <div className="dl-hint">Row te tap kore PNG / JPG bodlaw</div>
+            <div className="dl-label">Size</div>
+            <div className="dl-sizepx">{Math.round(1080 * dlScale).toLocaleString("en-US")} × {Math.round(1350 * dlScale).toLocaleString("en-US")} px</div>
+            <NumSlider label="Scale" min={0.5} max={2} step={0.25} value={dlScale}
+              onChange={setDlScale} display="×" />
+            {dlFormat === "jpg" && (<>
+              <div className="dl-label">Quality</div>
+              <div className="chiprow" style={{ margin: 0 }}>
+                <button className={`chipbtn${dlQualityMode === "compress" ? " on" : ""}`} onClick={() => setDlQualityMode("compress")}>Compress</button>
+                <button className={`chipbtn${dlQualityMode === "high" ? " on" : ""}`} onClick={() => setDlQualityMode("high")}>High</button>
+              </div>
+            </>)}
+            <div className="dl-label">Slides</div>
+            <div className="srow">
+              <div className="chiprow" style={{ margin: 0 }}>
+                <button className={`chipbtn${dlSel.size === slides.length ? " on" : ""}`}
+                  onClick={() => setDlSel(new Set(slides.map((_, i) => i)))}>All slides</button>
+                <button className="chipbtn" onClick={() => setDlSel(new Set())}>Kono tai na</button>
+              </div>
+              <span className="val">{dlSel.size} select</span>
+            </div>
+            <div className="dl-thumbs">
+              {slides.map((s, i) => (
+                <DlThumb key={i} slide={s} accent={accent} n={i + 1} on={dlSel.has(i)}
+                  onClick={() => setDlSel((prev) => {
+                    const nx = new Set(prev);
+                    if (nx.has(i)) nx.delete(i); else nx.add(i);
+                    return nx;
+                  })} />
+              ))}
+            </div>
+            <button className="btn btn-main dl-big" disabled={!dlSel.size || !!dlBusy} onClick={doDownload}>
+              {dlBusy || "Download"}
+            </button>
+          </div>
+        </div>
+      )}
     </Shell>
   );
 }
