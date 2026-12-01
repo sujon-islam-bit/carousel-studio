@@ -471,13 +471,17 @@ function EditorInner() {
           <Group title="Template extras" open={grp("extras")} onToggle={() => tog("extras")}>
             {isCover && (<>
               <div className="srow">
-                <label>Handle</label>
+                <label>Handle Line</label>
                 <input type="text" style={{ flex: 1 }} value={st.handle}
                   onChange={(e) => setStyle({ handle: e.target.value })} />
                 <button className={`tgl${st.handleShow ? " on" : ""}`} onClick={() => setStyle({ handleShow: !st.handleShow })} aria-label="handle toggle" />
               </div>
-              <NumSlider label="Handle size" min={28} max={72} step={1} value={st.handleSize}
+              <NumSlider label="Handle Line size" min={28} max={72} step={1} value={st.handleSize}
                 onChange={(v) => setStyle({ handleSize: v })} display="px" />
+              <NumSlider label="Handle Line gap" min={10} max={200} step={1} value={st.handleGap ?? 54}
+                onChange={(v) => setStyle({ handleGap: v })} display="px" />
+              <NumSlider label="Handle Line offset" min={-200} max={200} step={1} value={st.handleOffset ?? 0}
+                onChange={(v) => setStyle({ handleOffset: v })} display="px" />
               <Toggle label="Swipe chip" on={st.swipeShow} onClick={() => setStyle({ swipeShow: !st.swipeShow })} />
               <NumSlider label="Swipe size" min={18} max={48} step={1} value={st.swipeSize}
                 onChange={(v) => setStyle({ swipeSize: v })} display="px" />
