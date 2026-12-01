@@ -60,17 +60,15 @@ function Toggle({ label, on, onClick }) {
   );
 }
 
-function Group({ title, open, onToggle, children }) {
-  return (
-    <div className="acc">
-      <button className="acc-head" onClick={onToggle}>
-        <span>{title}</span>
-        <span className="acc-arrow">{open ? "▾" : "▸"}</span>
-      </button>
-      {open && <div className="acc-body">{children}</div>}
-    </div>
-  );
-}
+const svgP = { width: 21, height: 21, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
+const CATS = [
+  { id: "template", label: "Template", icon: (<svg {...svgP}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg>) },
+  { id: "photo", label: "Photo", icon: (<svg {...svgP}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5-9 9" /></svg>) },
+  { id: "text", label: "Text", icon: (<svg {...svgP}><path d="M5 6V4h14v2" /><path d="M12 4v16" /><path d="M9 20h6" /></svg>) },
+  { id: "handle", label: "Handle Line", icon: (<svg {...svgP}><path d="M3 12h5" /><path d="M16 12h5" /><circle cx="12" cy="12" r="2.4" /></svg>) },
+  { id: "style", label: "Style", icon: (<svg {...svgP}><path d="M12 3s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11z" /></svg>) },
+  { id: "slide", label: "Slide", icon: (<svg {...svgP}><rect x="3" y="6" width="13" height="13" rx="2" /><path d="M8 6V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1" /></svg>) },
+];
 
 function EditorInner() {
   const params = useSearchParams();
@@ -85,7 +83,7 @@ function EditorInner() {
   const [name, setName] = useState("");
   const [toast, setToast] = useState("");
   const [guides, setGuides] = useState(false);
-  const [openGroup, setOpenGroup] = useState("text");
+  const [cat, setCat] = useState(null); // template | photo | text | handle | style | slide
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
   const mainRef = useRef(null);
@@ -467,8 +465,7 @@ function EditorInner() {
   const needs = tpl.needs;
   const isCover = [1, 2].includes(Number(slide.template));
   const isInner = [3, 4, 5, 6].includes(Number(slide.template));
-  const grp = (id) => openGroup === id;
-  const tog = (id) => setOpenGroup(grp(id) ? "" : id);
+  const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const selBox = sel ? elBox(sel) : null;
 
   return (
@@ -486,14 +483,25 @@ function EditorInner() {
           <button className={accent === "blue" ? "on" : ""} onClick={() => setAccent("blue")}>Nil</button>
           <button className={accent === "yellow" ? "on" : ""} onClick={() => setAccent("yellow")}>Holud</button>
         </div>
-        <button className="btn hide-m" onClick={save}>Save</button>
-        <button className="iconbtn hide-m" onClick={() => setDlOpen(true)} aria-label="Download" title="Download">
+        <button className="iconbtn" onClick={save} aria-label="Save" title="Save">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3" /><rect x="8" y="14" width="8" height="7" /></svg>
+        </button>
+        <button className="iconbtn" onClick={() => setDlOpen(true)} aria-label="Download" title="Download">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M6 10l6 6 6-6" /><path d="M4 21h16" /></svg>
         </button>
-        <button className="iconbtn iconbtn-main hide-m" onClick={() => setDlOpen(true)} aria-label="Export" title="Export">
+        <button className="iconbtn iconbtn-main" onClick={() => setDlOpen(true)} aria-label="Export" title="Export">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3" /><path d="M6 9l6-6 6 6" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
         </button>
       </div>
+
+      <nav className="catbar">
+        {CATS.map((c) => (
+          <button key={c.id} className={`catbtn${cat === c.id ? " on" : ""}`}
+            onClick={() => setCat(cat === c.id ? null : c.id)}>
+            {c.icon}<span>{c.label}</span>
+          </button>
+        ))}
+      </nav>
 
       <div className="ed-layout">
         <div className="stage">
@@ -532,10 +540,27 @@ function EditorInner() {
             : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
-        <aside className="panel">
-          <h3>Slide {current + 1} — Sajaw</h3>
+        {cat && (
+        <aside className="catpanel">
+          <div className="catpanel-head">
+            <strong>{catLabel} — Slide {current + 1}</strong>
+            <button className="catpanel-x" onClick={() => setCat(null)} aria-label="close">✕</button>
+          </div>
 
-          <Group title="Text" open={grp("text")} onToggle={() => tog("text")}>
+          {cat === "template" && (<>
+            <div className="tplgrid">
+              {TEMPLATES.map((t) => (
+                <button key={t.id} className={`tplcard${Number(slide.template) === t.id ? " on" : ""}`}
+                  onClick={() => update({ template: t.id })}>
+                  <img src={t.thumb} alt="" />
+                  <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="sub">Card e tap korle ei slide er template bodle jabe</div>
+          </>)}
+
+          {cat === "text" && (<>
             {needs.includes("headline") && (
               <div className="field">
                 <label>Headline</label>
@@ -617,9 +642,22 @@ function EditorInner() {
                 onChange={(v) => setStyle({ bodySize: v })} display="px" />
               <Toggle label="CTA dekhao" on={st.ctaShow} onClick={() => setStyle({ ctaShow: !st.ctaShow })} />
             </>)}
-          </Group>
+            <div className="srow">
+              <label>Headline rong</label>
+              <input type="color" value={st.headlineColor}
+                onChange={(e) => setStyle({ headlineColor: e.target.value })} />
+              <span className="val">{st.headlineColor}</span>
+            </div>
+          </>)}
 
-          <Group title="Colour" open={grp("colour")} onToggle={() => tog("colour")}>
+          {cat === "style" && (<>
+            <div className="srow">
+              <label>Accent</label>
+              <div className="toggle">
+                <button className={accent === "blue" ? "on" : ""} onClick={() => setAccent("blue")}>Nil</button>
+                <button className={accent === "yellow" ? "on" : ""} onClick={() => setAccent("yellow")}>Holud</button>
+              </div>
+            </div>
             <div className="srow">
               <label>Accent rong</label>
               <input type="color" value={st.accentCustom || "#5C8CF0"}
@@ -627,12 +665,6 @@ function EditorInner() {
               {st.accentCustom
                 ? <button className="btn small" onClick={() => setStyle({ accentCustom: "" })}>Nil/Holud e ferot</button>
                 : <span className="val">Nil/Holud</span>}
-            </div>
-            <div className="srow">
-              <label>Headline rong</label>
-              <input type="color" value={st.headlineColor}
-                onChange={(e) => setStyle({ headlineColor: e.target.value })} />
-              <span className="val">{st.headlineColor}</span>
             </div>
             {isInner && (
               <div className="srow">
@@ -642,9 +674,23 @@ function EditorInner() {
                 <span className="val">{st.bgColor}</span>
               </div>
             )}
-          </Group>
+            {isCover && (<>
+              <NumSlider label="Kalo gradient" min={0} max={1} step={0.05} value={st.gradientOpacity}
+                onChange={(v) => setStyle({ gradientOpacity: v })} display="%" />
+              <NumSlider label="Gradient lomba" min={300} max={1350} step={10} value={st.gradientHeight}
+                onChange={(v) => setStyle({ gradientHeight: v })} display="px" />
+            </>)}
+            <div className="srow">
+              <label>Guides</label>
+              <button className={`tgl${guides ? " on" : ""}`} onClick={() => setGuides(!guides)} aria-label="guides toggle" />
+              <span className="val">{guides ? "On" : "Off"}</span>
+            </div>
+            <button className="btn" style={{ width: "100%" }} onClick={applyStyleToAll}>
+              Style sob slide e lagaw
+            </button>
+          </>)}
 
-          <Group title="Photo" open={grp("photo")} onToggle={() => tog("photo")}>
+          {cat === "photo" && (<>
             {needs.includes("image") && (
               <div className="field">
                 <label>{Number(slide.template) === 2 ? "Main chobi" : "Chobi"}</label>
@@ -680,15 +726,9 @@ function EditorInner() {
                 onChange={(v) => setStyle({ contrast: v })} />
               <Toggle label="Ulta (flip)" on={st.flipX} onClick={() => setStyle({ flipX: !st.flipX })} />
             </>)}
-            {isCover && (<>
-              <NumSlider label="Kalo gradient" min={0} max={1} step={0.05} value={st.gradientOpacity}
-                onChange={(v) => setStyle({ gradientOpacity: v })} display="%" />
-              <NumSlider label="Gradient lomba" min={300} max={1350} step={10} value={st.gradientHeight}
-                onChange={(v) => setStyle({ gradientHeight: v })} display="px" />
-            </>)}
-          </Group>
+          </>)}
 
-          <Group title="Template extras" open={grp("extras")} onToggle={() => tog("extras")}>
+          {cat === "handle" && (<>
             {isCover && (<>
               <div className="srow">
                 <label>Handle Line</label>
@@ -706,6 +746,10 @@ function EditorInner() {
               <NumSlider label="Swipe size" min={18} max={48} step={1} value={st.swipeSize}
                 onChange={(v) => setStyle({ swipeSize: v })} display="px" />
             </>)}
+            {!isCover && <div className="sub">Handle Line sudhu cover template (1 / 2) e thake</div>}
+          </>)}
+
+          {cat === "slide" && (<>
             {Number(slide.template) === 2 && (<>
               <NumSlider label="Gol size" min={80} max={230} step={2} value={st.insetSize}
                 onChange={(v) => setStyle({ insetSize: v })} display="px" />
@@ -725,26 +769,12 @@ function EditorInner() {
               <NumSlider label="Card kona" min={0} max={60} step={1} value={st.cardRadius}
                 onChange={(v) => setStyle({ cardRadius: v })} display="px" />
             </>)}
-            {!isCover && Number(slide.template) !== 2 && ![3, 4, 5].includes(Number(slide.template)) && (
-              <div className="sub">Ei template e extra kichu nai।</div>
+            {Number(slide.template) === 6 && (
+              <div className="sub">Roundup template e extra kichu nai।</div>
             )}
-          </Group>
-
-          <Group title="Slide" open={grp("slide")} onToggle={() => tog("slide")}>
-            <div className="field">
-              <label>Template</label>
-              <div className="chiprow">
-                {TEMPLATES.map((t) => (
-                  <button
-                    key={t.id}
-                    className={`chipbtn${Number(slide.template) === t.id ? " on" : ""}`}
-                    onClick={() => update({ template: t.id })}
-                  >
-                    {t.id} · {t.name}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <button className="btn" style={{ width: "100%", marginBottom: 9 }} onClick={addSlide}>
+              + Notun slide jog koro
+            </button>
             <div className="row" style={{ marginBottom: 9 }}>
               <button className="btn" onClick={() => move(-1)}>← Age</button>
               <button className="btn" onClick={() => move(1)}>Pore →</button>
@@ -752,21 +782,13 @@ function EditorInner() {
             <div className="row" style={{ marginBottom: 9 }}>
               <button className="btn" onClick={dupSlide}>Copy</button>
               <button className="btn danger" onClick={delSlide}>Muchho</button>
-              <button className="btn btn-main" onClick={() => setDlOpen(true)}>Download</button>
             </div>
-            <button className="btn" style={{ width: "100%", marginBottom: 9 }} onClick={applyStyleToAll}>
-              Style sob slide e lagaw
-            </button>
             <button className="btn" style={{ width: "100%" }} onClick={() => update({ style: defaultStyle() })}>
               Reset — template default
             </button>
-          </Group>
+          </>)}
         </aside>
-      </div>
-
-      <div className="mobilebar">
-        <button className="btn" onClick={save}>Save</button>
-        <button className="btn btn-main" onClick={() => setDlOpen(true)}>Download</button>
+        )}
       </div>
       {toast && <div className="toast">{toast}</div>}
 
