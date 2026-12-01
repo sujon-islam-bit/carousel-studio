@@ -346,6 +346,12 @@ function EditorInner() {
                 <span className="val">{st.headlineSize === 0 ? "Auto" : st.headlineSize}</span>
               </div>
               <div className="srow">
+                <label>Headline shadow</label>
+                <input type="range" min="0" max="100" step="1" value={st.shadowStrength}
+                  onChange={(ev) => setStyle({ shadowStrength: Number(ev.target.value) })} />
+                <span className="val">{st.shadowStrength}%</span>
+              </div>
+              <div className="srow">
                 <label>Line height</label>
                 <input type="range" min="0.95" max="1.35" step="0.01" value={st.lineHeight}
                   onChange={(e) => setStyle({ lineHeight: Number(e.target.value) })} />
