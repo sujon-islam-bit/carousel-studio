@@ -1,0 +1,35 @@
+import Link from "next/link";
+import Shell from "@/components/Shell";
+import { TEMPLATES } from "@/lib/templates";
+
+const DESC = {
+  1: "Ekta boro khobor er poster — chobi + gradient + headline",
+  2: "Cover er upor gol frame e arekta chobi/screenshot",
+  3: "Roundup er proti slide — card + headline",
+  4: "Sudhu boro card — kono lekha nai",
+  5: "Upore lekha + bold CTA, niche card (tips/resource)",
+  6: "Onek khobor er cover — saptaher roundup er jonno",
+};
+
+export default function TemplatesPage() {
+  return (
+    <Shell>
+      <h1>Templates</h1>
+      <div className="sub">6 ta template — prottekta alada kaj er। Ekta beche Editor e khule jabe।</div>
+      <div style={{ height: 18 }} />
+      <div className="grid">
+        {TEMPLATES.map((t) => (
+          <div className="card" key={t.id}>
+            <img src={t.thumb} alt="" />
+            <div className="cbody">
+              <b>{t.id} · {t.name}</b>
+              <span>{DESC[t.id]}</span>
+              <br />
+              <Link className="use" href={`/editor?tpl=${t.id}`}>Use koro</Link>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Shell>
+  );
+}

@@ -1,0 +1,52 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const NAV = [
+  { href: "/", label: "Dashboard", short: "Home", ico: "⌂" },
+  { href: "/templates", label: "Templates", short: "Templates", ico: "▦" },
+  { href: "/editor", label: "Editor", short: "Editor", ico: "✎" },
+  { href: "/library", label: "My Carousels", short: "Library", ico: "▤" },
+];
+
+export default function Shell({ children }) {
+  const path = usePathname();
+  const isActive = (href) =>
+    href === "/" ? path === "/" : path?.startsWith(href);
+  return (
+    <>
+      <aside className="side">
+        <div className="logo-row">
+          <div className="logo">C</div>
+          <div>
+            <b>Carousel Studio</b>
+            <small>@thealgorithm.ai</small>
+          </div>
+        </div>
+        <nav className="nav">
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} className={isActive(n.href) ? "active" : ""}>
+              <span className="ico">{n.ico}</span> {n.label}
+            </Link>
+          ))}
+          <a href="#">
+            <span className="ico">⚙</span> Settings
+          </a>
+        </nav>
+        <Link className="newbtn" href="/templates">
+          + Notun Carousel
+        </Link>
+        <div className="foot">1080 × 1350 · IG ready</div>
+      </aside>
+      <div className="main">{children}</div>
+      <nav className="bottomnav">
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href} className={isActive(n.href) ? "active" : ""}>
+            <span className="ico">{n.ico}</span>
+            {n.short}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
