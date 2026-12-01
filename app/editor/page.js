@@ -113,6 +113,7 @@ function EditorInner() {
   const router = useRouter();
   const tplParam = Number(params.get("tpl") || 0);
   const idParam = params.get("id");
+  const histParam = params.get("history");
 
   const [slides, setSlides] = useState(null);
   const [current, setCurrent] = useState(0);
@@ -136,6 +137,9 @@ function EditorInner() {
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
   const rafRef = useRef(0);
   const [dlOpen, setDlOpen] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
+  const [versions, setVersions] = useState(null);
+  const [histBusy, setHistBusy] = useState("");
   const [dlFormat, setDlFormat] = useState("png");
   const [dlQualityMode, setDlQualityMode] = useState("high"); // high=92 | compress=70
   const [dlScale, setDlScale] = useState(1); // 0.5×–2× output scale
@@ -170,6 +174,12 @@ function EditorInner() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, slides, saving]);
+
+  // Version history: (re)load the list whenever the sheet opens.
+  useEffect(() => {
+    if (histOpen) loadVersions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [histOpen, projectId]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
   const dragRef = useRef(null);
   const swipeRef = useRef(null);
@@ -395,6 +405,7 @@ function EditorInner() {
           setSlides(d.project.slides?.length ? d.project.slides : demoSlides());
           setName(d.project.name || "");
           setProjectId(d.project.id);
+          if (histParam) setHistOpen(true);
           return;
         }
       }
@@ -983,6 +994,56 @@ function EditorInner() {
     router.push("/library");
   }
 
+  // ---- Version history ----
+  async function loadVersions() {
+    if (!projectId) { setVersions([]); return; }
+    try {
+      const r = await fetch(`/api/projects/${projectId}/versions`);
+      if (r.ok) {
+        const d = await r.json();
+        setVersions(d.versions || []);
+        return;
+      }
+    } catch { /* fall through */ }
+    setVersions([]);
+  }
+
+  async function restoreVer(v) {
+    if (!window.confirm("Ei version restore korba? Ekhon kar obostha history te save hoye jabe, pore ferot ana jabe.")) return;
+    setHistBusy(v.id);
+    try {
+      const r = await fetch(`/api/projects/${projectId}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId: v.id }),
+      });
+      if (!r.ok) { showToast("Restore holo na"); return; }
+      const d = await r.json();
+      loadedRef.current = false;
+      setSlides(d.project.slides?.length ? d.project.slides : demoSlides());
+      setName(d.project.name || "");
+      setCurrent(0);
+      setDirty(false);
+      showToast("Restore hoiche ✓");
+      loadVersions();
+    } finally {
+      setHistBusy("");
+    }
+  }
+
+  async function deleteVer(v) {
+    if (!window.confirm("Ei version muche felba? Ferot ana jabe na.")) return;
+    setHistBusy(v.id);
+    try {
+      const r = await fetch(`/api/projects/${projectId}/versions?versionId=${v.id}`, { method: "DELETE" });
+      if (!r.ok) { showToast("Delete holo na"); return; }
+      showToast("Version muchha hoiche ✓");
+      loadVersions();
+    } finally {
+      setHistBusy("");
+    }
+  }
+
   function onMenuUpload(e) {
     const f = e.target.files[0];
     e.target.value = "";
@@ -1042,6 +1103,7 @@ function EditorInner() {
         <div className="spacer" />
         <button className="btn tb-act" onClick={undo} disabled={!past.length}>↩ Undo</button>
         <button className="btn tb-act" onClick={redo} disabled={!future.length}>↪ Redo</button>
+        <button className="btn tb-act" onClick={() => setHistOpen(true)}>History</button>
         <button className={`btn tb-act${guides ? " btn-main" : ""}`} onClick={() => setGuides(!guides)}>Guides</button>
         <div className="toggle tb-act">
           <button className={accent === "blue" ? "on" : ""} onClick={() => setAccent("blue")}>Nil</button>
@@ -1097,6 +1159,9 @@ function EditorInner() {
                 </button>
                 <button className="menu-row" onClick={() => { setMenuOpen(false); setGridOpen(true); }}>
                   <svg {...svgP} width={19} height={19}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg><span>View all slides</span>
+                </button>
+                <button className="menu-row" onClick={() => { setMenuOpen(false); setHistOpen(true); }}>
+                  <svg {...svgP} width={19} height={19}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 3" /></svg><span>Version history</span>
                 </button>
                 <button className="menu-row" onClick={() => setGuides(!guides)}>
                   <svg {...svgP} width={19} height={19}><path d="M4 3v18" /><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></svg><span>Rulers and guides</span><span className="menu-right">{guides ? "On" : "Off"}</span>
@@ -1595,6 +1660,38 @@ function EditorInner() {
               ))}
             </div>
             <div className="dl-hint">Slide e tap korle oita editor e khulbe</div>
+          </div>
+        </div>
+      )}
+
+      {histOpen && (
+        <div className="dl-backdrop" onClick={() => setHistOpen(false)}>
+          <div className="dl-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="dl-head">
+              <button className="dl-back" onClick={() => setHistOpen(false)} aria-label="back">←</button>
+              <h3>History</h3>
+            </div>
+            <div className="dl-sub">Purono version gula — restore korle ekhon kar obostha o history te save hoye jabe, tai restore o ferot ana jay.</div>
+            {!projectId ? (
+              <div className="dl-hint">Age carousel ta save koro — tarpor theke history joma hobe.</div>
+            ) : versions === null ? (
+              <div className="dl-hint">Loading...</div>
+            ) : versions.length === 0 ? (
+              <div className="dl-hint">Ekhono kono version nai. Edit kore save korle ager obostha ekhane joma hobe (sorbochcho 20 ta).</div>
+            ) : (
+              <div className="hist-list">
+                {versions.map((v) => (
+                  <div className="hist-row" key={v.id}>
+                    <div className="hist-meta">
+                      <b>{new Date(v.createdAt).toLocaleString()}</b>
+                      <span>{v.name} · {v.slideCount} slide</span>
+                    </div>
+                    <button className="btn small" disabled={histBusy === v.id} onClick={() => restoreVer(v)}>Restore</button>
+                    <button className="btn small danger" disabled={histBusy === v.id} onClick={() => deleteVer(v)}>Muchho</button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

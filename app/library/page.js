@@ -21,6 +21,7 @@ function Row({ project, onDelete }) {
         </span>
       </div>
       <Link className="btn small" href={`/editor?id=${project.id}`}>Khulo</Link>
+      <Link className="btn small" href={`/editor?id=${project.id}&history=1`}>History</Link>
       <button className="btn small danger" onClick={() => onDelete(project)}>Muchho</button>
     </div>
   );
