@@ -1327,7 +1327,7 @@ function EditorInner() {
                 onChange={(v) => setStyle({ letterSpacing: v })} display="px" />
               <NumSlider label="Upor-nich" min={-260} max={260} step={4} value={st.headlineY}
                 onChange={(v) => setStyle({ headlineY: v })} display="px" />
-              <NumSlider label="Headline shadow" min={0} max={100} step={1} value={st.shadowStrength}
+              <NumSlider label="Text shadow" min={0} max={100} step={1} value={st.shadowStrength}
                 onChange={(v) => setStyle({ shadowStrength: v })} display="%" />
               <div className="srow">
                 <label>Alignment</label>
