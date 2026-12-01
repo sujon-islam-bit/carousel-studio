@@ -9,15 +9,27 @@ import { makeZip, canvasToBytes } from "@/lib/zip";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card" };
 
-function Thumb({ slide, accent, active, onClick }) {
+function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
   return (
-    <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide">
-      <canvas ref={ref} width={1080} height={1350} />
-    </button>
+    <span className="thumbwrap">
+      <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide">
+        <canvas ref={ref} width={1080} height={1350} />
+      </button>
+      <button className="thumbdots" aria-label="Slide menu"
+        onClick={(e) => { e.stopPropagation(); onMenuToggle(); }}>⋯</button>
+      {menuOpen && (<>
+        <span className="menu-backdrop" onClick={onMenuToggle} />
+        <span className="thumbmenu">
+          <button onClick={onDup}>Duplicate slide</button>
+          <button onClick={onDownloadOne}>Download this slide</button>
+          <button className="danger" onClick={onDel}>Delete slide</button>
+        </span>
+      </>)}
+    </span>
   );
 }
 
@@ -107,11 +119,22 @@ function EditorInner() {
   const [gridOpen, setGridOpen] = useState(false);
   const uploadRef = useRef(null);
   const loadedRef = useRef(false);
+  const verRef = useRef(0);
+  const [thumbMenu, setThumbMenu] = useState(null);
   useEffect(() => {
     if (!slides) return;
     if (!loadedRef.current) { loadedRef.current = true; return; }
+    verRef.current++;
     setDirty(true);
   }, [slides]);
+
+  // Autosave: persist ~1s after the last edit (debounced).
+  useEffect(() => {
+    if (!dirty || !slides || saving) return;
+    const t = setTimeout(() => { persist(); }, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, slides, saving]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
   const dragRef = useRef(null);
   const dimsRef = useRef(null);
@@ -349,18 +372,18 @@ function EditorInner() {
     setSlides((prev) => [...prev, blankSlide(prev[current]?.template || 1)]);
     setCurrent(slides.length);
   }
-  function dupSlide() {
+  function dupSlide(i = current) {
     setSlides((prev) => {
       const copy = [...prev];
-      copy.splice(current + 1, 0, JSON.parse(JSON.stringify(prev[current])));
+      copy.splice(i + 1, 0, JSON.parse(JSON.stringify(prev[i])));
       return copy;
     });
-    setCurrent(current + 1);
+    setCurrent(i + 1);
   }
-  function delSlide() {
+  function delSlide(i = current) {
     if (slides.length <= 1) return;
-    setSlides((prev) => prev.filter((_, i) => i !== current));
-    setCurrent(Math.max(0, current - 1));
+    setSlides((prev) => prev.filter((_, x) => x !== i));
+    setCurrent(i === current ? Math.max(0, current - 1) : i < current ? current - 1 : current);
   }
   function move(dir) {
     const j = current + dir;
@@ -436,12 +459,9 @@ function EditorInner() {
     }
   }
 
-  async function save() {
-    let finalName = name;
-    if (!projectId || !finalName) {
-      finalName = window.prompt("Carousel er nam daw:", finalName || "Notun carousel");
-      if (!finalName) return false;
-    }
+  // Core persist used by BOTH manual save and autosave. No prompts.
+  async function persist(finalName = name || "Notun carousel") {
+    const v = verRef.current;
     setSaving(true);
     try {
       if (projectId) {
@@ -450,29 +470,39 @@ function EditorInner() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: finalName, slides }),
         });
-        if (r.ok) { setName(finalName); setDirty(false); showToast("Save hoiche ✓"); return true; }
-        showToast("Save holo na");
-        return false;
-      }
-      const r = await fetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: finalName, slides }),
-      });
-      if (r.ok) {
+        if (!r.ok) return false;
+        setName(finalName);
+      } else {
+        const r = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: finalName, slides }),
+        });
+        if (!r.ok) return false;
         const d = await r.json();
         setProjectId(d.project.id);
         setName(finalName);
-        setDirty(false);
         router.replace(`/editor?id=${d.project.id}`);
-        showToast("Save hoiche ✓");
-        return true;
       }
-      showToast("Save holo na");
+      // Only clear dirty if nothing newer was edited while we were saving.
+      if (verRef.current === v) setDirty(false);
+      return true;
+    } catch {
       return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function save() {
+    let finalName = name;
+    if (!projectId || !finalName) {
+      finalName = window.prompt("Carousel er nam daw:", finalName || "Notun carousel");
+      if (!finalName) return false;
+    }
+    const ok = await persist(finalName);
+    showToast(ok ? "Save hoiche ✓" : "Save holo na");
+    return ok;
   }
 
   // ---- "…" menu actions ----
@@ -580,6 +610,7 @@ function EditorInner() {
   const isInner = [3, 4, 5, 6].includes(Number(slide.template));
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
+  const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
   const selBox = sel ? elBox(sel) : null;
 
   return (
@@ -591,6 +622,10 @@ function EditorInner() {
         <div>
           <h1 style={{ fontSize: 21 }}>Editor — {tpl.name}</h1>
           <div className="sub">{name || "Notun carousel"} · {slides.length} slide</div>
+        </div>
+        <div className={`savestatus${saving || dirty ? " busy" : ""}`} title="Autosave">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 18a4.5 4.5 0 0 0 .9-8.8A6 6 0 0 0 6.7 8.6 4.8 4.8 0 0 0 7 18z" />{!saving && !dirty && projectId && <path d="M9.5 14.5l2 2 3.5-4" />}</svg>
+          <span>{topStatus}</span>
         </div>
         <div className="spacer" />
         <button className="btn" onClick={undo} disabled={!past.length}>↩ Undo</button>
@@ -691,6 +726,20 @@ function EditorInner() {
                   width: `${(selBox.w / 1080) * 100}%`, height: `${(selBox.h / 1350) * 100}%`,
                 }}>
                   <span className="selname">{ELNAMES[sel]}</span>
+                  <span className="selbar" style={sel === "photo" ? { top: 6, left: 6 } : undefined}
+                    onPointerDown={(e) => e.stopPropagation()}>
+                    {sel === "photo" && <button onClick={() => setStyle({ imgX: 50, imgY: 50 })}>Reset position</button>}
+                    {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
+                    {sel === "handle" && (<>
+                      <button onClick={() => setStyle({ handleOffset: 0 })}>Reset position</button>
+                      <button onClick={() => setStyle({ handleShow: !st.handleShow })}>{st.handleShow ? "Hide" : "Show"}</button>
+                    </>)}
+                    {sel === "inset" && (<>
+                      <button onClick={() => setStyle({ insetCX: null, insetCY: null })}>Reset position</button>
+                      {slide.image2 && <button onClick={() => update({ image2: "" })}>Delete photo</button>}
+                    </>)}
+                    {sel === "card" && <button onClick={() => setStyle({ cardX: 0, cardY: 0 })}>Reset position</button>}
+                  </span>
                   {(sel === "inset" || sel === "card" || sel === "headline") && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
@@ -700,7 +749,13 @@ function EditorInner() {
           </div>
           <div className="slides">
             {slides.map((s, i) => (
-              <Thumb key={i} slide={s} accent={accent} active={i === current} onClick={() => setCurrent(i)} />
+              <Thumb key={i} slide={s} accent={accent} active={i === current}
+                onClick={() => { setCurrent(i); setThumbMenu(null); }}
+                menuOpen={thumbMenu === i}
+                onMenuToggle={() => setThumbMenu(thumbMenu === i ? null : i)}
+                onDup={() => { setThumbMenu(null); dupSlide(i); }}
+                onDel={() => { setThumbMenu(null); delSlide(i); }}
+                onDownloadOne={() => { setThumbMenu(null); setDlSel(new Set([i])); setDlOpen(true); }} />
             ))}
             <button className="add" onClick={addSlide}>+</button>
           </div>

@@ -257,3 +257,20 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
 @media (max-width:900px){
   .menu-sheet{position:fixed;left:10px;right:10px;bottom:84px;top:auto;width:auto}
 }
+
+/* ---- Autosave status ---- */
+.savestatus{display:flex;align-items:center;gap:6px;color:#71717E;font-size:12.5px;font-weight:600;white-space:nowrap}
+.savestatus.busy{color:#6C3CE9}
+@media (max-width:900px){ .savestatus{font-size:11.5px} }
+
+/* ---- Per-thumbnail menu ---- */
+.thumbwrap{position:relative;flex:none;display:inline-flex}
+.thumbdots{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:7px;border:0;background:rgba(12,10,22,.78);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;z-index:2}
+.thumbmenu{position:absolute;left:0;bottom:calc(100% + 8px);width:178px;background:#fff;border:1px solid #E6E6EB;border-radius:12px;box-shadow:0 16px 40px rgba(20,10,60,.22);padding:6px;z-index:57;display:flex;flex-direction:column}
+.thumbmenu button{border:0;background:none;text-align:left;font-size:13.5px;font-weight:600;color:#17131F;padding:9px 10px;border-radius:8px;cursor:pointer;min-height:38px}
+.thumbmenu button:hover{background:#F6F6F9}
+.thumbmenu button.danger{color:#D92D20}
+
+/* ---- Selection quick actions ---- */
+.selbar{position:absolute;top:-64px;left:-2px;display:flex;gap:6px;pointer-events:auto;z-index:5}
+.selbar button{background:#17131F;color:#fff;border:0;font-size:12px;font-weight:700;padding:7px 11px;border-radius:8px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 16px rgba(15,8,40,.3);min-height:32px}
