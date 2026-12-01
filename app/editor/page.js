@@ -148,6 +148,7 @@ function EditorInner() {
   const [dlScale, setDlScale] = useState(1); // 0.5×–2× output scale
   const [dlSel, setDlSel] = useState(new Set());
   const [dlBusy, setDlBusy] = useState("");
+  const dlCacheRef = useRef(new Map()); // pre-rendered export files, by slide+settings key
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameVal, setRenameVal] = useState("");
@@ -184,6 +185,20 @@ function EditorInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [histOpen, projectId]);
   useEffect(() => { if (slides) setDlSel(new Set(slides.map((_, i) => i))); }, [slides]);
+  // Pre-render the selected slides' export files while the download sheet
+  // is open, so the Download tap can fire inside the user gesture (see
+  // dlFileCached). Video bakes stay on-demand — they take the video's full
+  // duration and shouldn't start just because the sheet opened.
+  useEffect(() => {
+    if (!dlOpen || !slides) return;
+    for (const i of dlSel) {
+      const s = slides[i];
+      if (!s) continue;
+      if (s.mediaType === "video" && s.image && dlVideoMode === "video") continue;
+      dlFileCached(i);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dlOpen, dlSel, dlFormat, dlScale, dlQualityMode, dlVideoMode, slides, accent]);
   const dragRef = useRef(null);
   const tapRef = useRef(null);
   const swipeRef = useRef(null);
@@ -974,8 +989,41 @@ function EditorInner() {
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    // Attached to the DOM: a detached anchor's synthetic click is
+    // unreliable for downloads on Android Chrome.
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  // Export files are rendered AHEAD of the tap (see the pre-render effect
+  // near the download state) and cached here. Why: rendering after the tap takes seconds on
+  // a slow phone — longer than Chrome's ~5s user-activation window — so
+  // by the time a.click() fires the download no longer counts as
+  // user-initiated. Chrome allows the first such "automatic" download and
+  // then silently blocks every later one until the page is refreshed.
+  // With the blob already rendered, the tap can fire the download
+  // synchronously, inside the gesture.
+  function dlKey(i) {
+    const quality = dlQualityMode === "high" ? 92 : 70;
+    return [i, dlFormat, dlScale, quality, dlVideoMode, accent, JSON.stringify(slides?.[i] || null)].join("|");
+  }
+
+  function dlFileCached(i) {
+    const cache = dlCacheRef.current;
+    const key = dlKey(i);
+    let entry = cache.get(key);
+    if (!entry) {
+      entry = { file: null, promise: null };
+      entry.promise = slideFile(i, dlQualityMode === "high" ? 92 : 70)
+        .then((f) => { entry.file = f; return f; })
+        .catch((e) => { cache.delete(key); throw e; });
+      entry.promise.catch(() => {}); // pre-render failures surface on tap, not as unhandled rejections
+      cache.set(key, entry);
+      while (cache.size > 12) cache.delete(cache.keys().next().value);
+    }
+    return entry;
   }
 
   async function renderScaled(slide) {
@@ -1065,21 +1113,34 @@ function EditorInner() {
   async function doDownload() {
     const idxs = [...dlSel].sort((a, b) => a - b);
     if (!idxs.length || dlBusy) return;
-    const quality = dlQualityMode === "high" ? 92 : 70;
     try {
       if (idxs.length === 1) {
-        setDlBusy(`Slide ${idxs[0] + 1} render hoiteche…`);
-        const f = await slideFile(idxs[0], quality);
-        triggerDownload(f.blob, f.name);
-      } else {
-        const files = [];
-        for (const i of idxs) {
-          setDlBusy(`Slide ${i + 1} of ${slides.length}…`);
-          const f = await slideFile(i, quality);
-          files.push({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) });
-          await new Promise((r) => setTimeout(r, 50));
+        const entry = dlFileCached(idxs[0]);
+        if (entry.file) {
+          // Already pre-rendered: fire NOW, synchronously in the tap, so
+          // the download keeps its user-gesture status.
+          triggerDownload(entry.file.blob, entry.file.name);
+        } else {
+          setDlBusy(`Slide ${idxs[0] + 1} render hoiteche…`);
+          const f = await entry.promise;
+          triggerDownload(f.blob, f.name);
         }
-        setDlBusy("ZIP banano hoiteche…");
+      } else {
+        const entries = idxs.map((i) => dlFileCached(i));
+        let rendered;
+        if (entries.every((e) => e.file)) {
+          rendered = entries.map((e) => e.file);
+        } else {
+          rendered = [];
+          for (let k = 0; k < idxs.length; k++) {
+            setDlBusy(`Slide ${idxs[k] + 1} of ${slides.length}…`);
+            rendered.push(await entries[k].promise);
+          }
+        }
+        const files = [];
+        for (const f of rendered) {
+          files.push({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) });
+        }
         const base = (name || "carousel").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "carousel";
         triggerDownload(makeZip(files), `${base}.zip`);
       }
