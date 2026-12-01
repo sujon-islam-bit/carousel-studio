@@ -311,6 +311,23 @@ function EditorInner() {
     if (ov && e.pointerId !== undefined) { try { ov.setPointerCapture(e.pointerId); } catch {} }
   }
 
+  // Contextual panels (Canva-style): a NEW selection made on the canvas
+  // opens the panel that edits that element. Triggered only at the moment
+  // of selection change inside onCvDown — manually switching panels
+  // afterwards doesn't change the selection, so the user is never yanked
+  // back, and deselecting (hit = null) never touches the panel.
+  function panelForSel(hit) {
+    if (!hit) return null;
+    if (hit === "headline" || hit === "body" || hit === "cta") return "text";
+    if (hit === "handle") return "handle";
+    if (hit === "photo" || hit === "inset" || hit === "card") return "photo";
+    if (hit.startsWith("free:")) {
+      const el = (slide.elements || []).find((x) => x.id === hit.slice(5));
+      return el?.kind === "image" ? "photo" : "text";
+    }
+    return null;
+  }
+
   function onCvDown(e) {
     if (!slide) return;
     const pt = toCanvasPt(e);
@@ -346,6 +363,10 @@ function EditorInner() {
       tapRef.current = null;
     }
     setSel(hit);
+    if (hit && hit !== sel) {
+      const p = panelForSel(hit);
+      if (p) { setCat(p); setSheetH(86); }
+    }
     if (!hit) {
       // Safe swipe zone: only where no draggable element was hit, so this
       // can never fight the direct-edit drag system.
