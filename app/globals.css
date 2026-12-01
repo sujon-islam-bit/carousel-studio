@@ -112,3 +112,67 @@ textarea:focus, input:focus { outline:2px solid #6C3CE9; }
 .tgl.on::after { left:21px; }
 .sect { border-top:1px solid #EEEFF3; margin-top:16px; padding-top:14px; }
 .sect h4 { font-size:11px; letter-spacing:1.4px; color:#71717E; text-transform:uppercase; margin-bottom:11px; }
+
+/* --- accordion groups --- */
+.acc { border-top:1px solid #EEEFF3; margin-top:10px; }
+.acc-head { width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:0; padding:11px 2px; font-size:12px; letter-spacing:1.4px; font-weight:800; color:#71717E; text-transform:uppercase; cursor:pointer; min-height:44px; }
+.acc-arrow { color:#6C3CE9; font-size:14px; }
+.acc-body { padding-bottom:6px; }
+/* --- number-synced sliders --- */
+.numin { width:66px; flex:none; background:#FAFAFC; border:1px solid #E6E6EB; border-radius:9px; padding:7px 4px; font-size:13.5px; font-weight:700; color:#17131F; text-align:center; }
+.srow .val { flex:0 0 auto; }
+input[type=range] { -webkit-appearance:none; appearance:none; height:6px; border-radius:99px; background:#E3E3EC; outline:none; min-width:56px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:#6C3CE9; border:3px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.3); cursor:pointer; }
+input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:#6C3CE9; border:3px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.3); cursor:pointer; }
+/* --- preview guides --- */
+.preview { position:relative; }
+.guides { position:absolute; inset:0; pointer-events:none; }
+.g-box { position:absolute; inset:7% 8%; border:2px dashed rgba(108,60,233,.55); border-radius:4px; }
+.g-v { position:absolute; top:0; bottom:0; left:50%; border-left:2px dashed rgba(108,60,233,.35); }
+.g-h { position:absolute; left:0; right:0; top:50%; border-top:2px dashed rgba(108,60,233,.35); }
+/* --- mobile action bar --- */
+.mobilebar { display:none; }
+
+/* ============ MOBILE POLISH (<=900px) ============ */
+@media (max-width:900px) {
+  .main { padding-bottom:168px; }
+  /* touch targets */
+  .btn, .chipbtn, .newbtn { min-height:44px; }
+  .chipbtn { padding:10px 14px; font-size:13px; }
+  .toggle button { min-height:38px; padding:8px 16px; }
+  .acc-head { min-height:48px; font-size:12.5px; }
+  .srow { gap:8px; margin-bottom:12px; }
+  .srow label { flex-basis:96px; font-size:12.5px; }
+  .tgl { width:50px; height:30px; }
+  .tgl::after { width:24px; height:24px; }
+  .tgl.on::after { left:23px; }
+  /* no auto-zoom on focus: inputs at 16px */
+  textarea, input[type=text], input[type=password], .numin { font-size:16px; }
+  .numin { width:70px; height:44px; }
+  .srow input[type=color] { width:52px; height:40px; }
+  /* fat sliders for thumbs */
+  input[type=range] { height:10px; }
+  input[type=range]::-webkit-slider-thumb { width:30px; height:30px; }
+  input[type=range]::-moz-range-thumb { width:28px; height:28px; }
+  /* sticky preview stage */
+  .stage { position:sticky; top:0; z-index:4; background:#F6F6F9; padding:8px 0 10px; margin:0 -2px; }
+  .stage .preview { width:min(290px, 84vw); margin:0 auto; }
+  .slides { max-width:100%; overflow-x:auto; overflow-y:hidden; padding:4px 2px 8px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .slides::-webkit-scrollbar { display:none; }
+  .slides .thumb, .slides .add { flex:none; }
+  /* sticky bottom actions */
+  .mobilebar { display:flex; gap:8px; position:fixed; left:10px; right:10px; bottom:78px; z-index:8;
+    background:rgba(255,255,255,.94); backdrop-filter:blur(14px); border:1px solid #E6E6EB;
+    border-radius:16px; padding:8px; box-shadow:0 14px 34px rgba(23,19,31,.18); }
+  .mobilebar .btn { flex:1; min-height:48px; font-size:14.5px; }
+  .hide-m { display:none !important; }
+  .toast { bottom:150px; }
+  /* library rows wrap cleanly */
+  .librow { flex-wrap:wrap; row-gap:8px; }
+  .librow .grow { flex:1 1 55%; }
+  /* topbar wraps without crowding */
+  .topbar { gap:8px; }
+  .topbar .btn { padding:10px 13px; }
+  .panel { padding:14px; }
+  .drop { padding:18px 12px; }
+}
