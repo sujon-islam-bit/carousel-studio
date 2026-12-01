@@ -13,6 +13,11 @@ export default function Shell({ children }) {
   const path = usePathname();
   const isActive = (href) =>
     href === "/" ? path === "/" : path?.startsWith(href);
+  // The Editor is a focused full-screen workspace (Canva pattern):
+  // no app sidebar / bottom nav there — its own top bar is the only chrome.
+  if (path?.startsWith("/editor")) {
+    return <div className="main bare">{children}</div>;
+  }
   return (
     <>
       <aside className="side">

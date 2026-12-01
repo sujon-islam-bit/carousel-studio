@@ -274,3 +274,7 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
 /* ---- Selection quick actions ---- */
 .selbar{position:absolute;top:-64px;left:-2px;display:flex;gap:6px;pointer-events:auto;z-index:5}
 .selbar button{background:#17131F;color:#fff;border:0;font-size:12px;font-weight:700;padding:7px 11px;border-radius:8px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 16px rgba(15,8,40,.3);min-height:32px}
+
+/* ---- Editor bare mode (no app chrome) ---- */
+.main.bare{margin-left:auto;margin-right:auto}
+@media (max-width:900px){ .main.bare{padding-bottom:28px} }
