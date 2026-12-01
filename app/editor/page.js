@@ -66,6 +66,28 @@ function NumSlider({ label, min, max, step, value, onChange, display }) {
   );
 }
 
+function FieldBtns({ inputRef, text, id, copied, setCopied }) {
+  const doCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text || "");
+    } catch {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.select();
+        try { document.execCommand("copy"); } catch {}
+      }
+    }
+    setCopied(id);
+    setTimeout(() => setCopied((c) => (c === id ? "" : c)), 1600);
+  };
+  return (
+    <span className="fieldbtns">
+      <button type="button" className="btn small" onClick={() => { inputRef.current?.focus(); inputRef.current?.select(); }}>Sob select</button>
+      <button type="button" className="btn small" onClick={doCopy}>{copied === id ? "Copied ✓" : "Copy"}</button>
+    </span>
+  );
+}
+
 function Toggle({ label, on, onClick }) {
   return (
     <div className="srow">
@@ -125,6 +147,11 @@ function EditorInner() {
   const [saving, setSaving] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
   const uploadRef = useRef(null);
+  const headlineRef = useRef(null);
+  const bodyRef = useRef(null);
+  const ctaRef = useRef(null);
+  const subRef = useRef(null);
+  const [copied, setCopied] = useState("");
   const loadedRef = useRef(false);
   const verRef = useRef(0);
   const [thumbMenu, setThumbMenu] = useState(null);
@@ -959,20 +986,46 @@ function EditorInner() {
             {needs.includes("headline") && (
               <div className="field">
                 <label>Headline</label>
-                <textarea rows={3} value={slide.headline} onChange={(e) => update({ headline: e.target.value })} />
+                <textarea ref={headlineRef} rows={3} value={slide.headline} onChange={(e) => update({ headline: e.target.value })} />
+                <FieldBtns inputRef={headlineRef} text={slide.headline} id="headline" copied={copied} setCopied={setCopied} />
                 <div className="hint"><i>*tara*</i> diye ghera shobdo accent rong hobe</div>
+              </div>
+            )}
+            {[1, 2, 3].includes(Number(slide.template)) && (
+              <div className="field">
+                <label>Subheadline</label>
+                <Toggle label="Subheadline" on={st.subShow} onClick={() => setStyle({ subShow: !st.subShow })} />
+                <textarea ref={subRef} rows={2} value={slide.subheadline || ""} placeholder="Headline er niche choto line…"
+                  onChange={(e) => update({ subheadline: e.target.value })} />
+                <span className="fieldbtns">
+                  <button type="button" className="btn small" onClick={() => update({ subheadline: slide.headline || "" })}>Headline theke naw</button>
+                </span>
+                <FieldBtns inputRef={subRef} text={slide.subheadline || ""} id="sub" copied={copied} setCopied={setCopied} />
+                <NumSlider label="Sub size" min={0} max={120} step={2} value={st.subSize}
+                  onChange={(v) => setStyle({ subSize: v })} display={st.subSize === 0 ? "Auto" : ""} />
+                <div className="srow">
+                  <label>Sub rong</label>
+                  <input type="color" value={st.subColor || "#FFFFFF"}
+                    onChange={(e) => setStyle({ subColor: e.target.value })} />
+                  <span className="val">{st.subColor || "#FFFFFF"}</span>
+                </div>
+                <NumSlider label="Sub opacity" min={30} max={100} step={1} value={st.subOpacity}
+                  onChange={(v) => setStyle({ subOpacity: v })} display="%" />
+                <Toggle label="Sub SOB CAPS" on={st.subCaps} onClick={() => setStyle({ subCaps: !st.subCaps })} />
               </div>
             )}
             {needs.includes("body") && (
               <div className="field">
                 <label>Lekha (body text)</label>
-                <textarea rows={6} value={slide.bodyText} onChange={(e) => update({ bodyText: e.target.value })} />
+                <textarea ref={bodyRef} rows={6} value={slide.bodyText} onChange={(e) => update({ bodyText: e.target.value })} />
+                <FieldBtns inputRef={bodyRef} text={slide.bodyText} id="body" copied={copied} setCopied={setCopied} />
               </div>
             )}
             {needs.includes("cta") && (
               <div className="field">
                 <label>CTA line (bold)</label>
-                <input type="text" value={slide.ctaText} onChange={(e) => update({ ctaText: e.target.value })} />
+                <input ref={ctaRef} type="text" value={slide.ctaText} onChange={(e) => update({ ctaText: e.target.value })} />
+                <FieldBtns inputRef={ctaRef} text={slide.ctaText} id="cta" copied={copied} setCopied={setCopied} />
               </div>
             )}
             {needs.includes("rows") && (

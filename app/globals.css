@@ -335,3 +335,7 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .ed-layout{flex:1}
   .ed-layout .stage{margin-top:auto;margin-bottom:auto}
 }
+
+/* ---- Field helper buttons (Sob select / Copy) ---- */
+.fieldbtns{display:inline-flex;gap:7px;margin-top:7px;flex-wrap:wrap}
+.fieldbtns .btn.small{min-height:36px}
