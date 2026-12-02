@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, measureReel, canvasSize, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, ensureFonts, measureCover, measureReel, canvasSize, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1155,37 +1155,77 @@ function EditorInner() {
     // Render once first: the output canvas takes the SLIDE's canvas size
     // (1080×1920 for the Reel Frame, 1080×1350 for carousels).
     await renderSlide(slideC, s, accent);
+    // Fast path (Reel Frame with no free elements): everything in the
+    // frame is static except the media window. A full renderSlide per
+    // frame costs ~130 ms on a slow device — the bake dropped to ~7 fps
+    // on a 65 s test. So: keep this first render as the static base and
+    // per frame repaint ONLY the media lane with the live video frame.
+    const fastReel = Number(s.template) === 9 && !(s.elements && s.elements.length);
+    let baseC = null;
+    if (fastReel) {
+      baseC = document.createElement("canvas");
+      baseC.width = slideC.width;
+      baseC.height = slideC.height;
+      baseC.getContext("2d").drawImage(slideC, 0, 0);
+    }
     const out = document.createElement("canvas");
     out.width = Math.round(slideC.width * dlScale);
     out.height = Math.round(slideC.height * dlScale);
     const octx = out.getContext("2d");
     const mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
       .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
-    const rec = new MediaRecorder(out.captureStream(30), mime ? { mimeType: mime } : undefined);
+    // Quality (owner's rule, 2026-12-02: any-length video must download
+    // in HIGH resolution and stay intact): without an explicit bitrate
+    // MediaRecorder defaults to ~0.25 Mbps at 1080×1920 — measured on a
+    // 65s test clip: mush. 20 Mbps keeps the bake near source quality.
+    const recOpts = { videoBitsPerSecond: 20_000_000 };
+    if (mime) recOpts.mimeType = mime;
+    const rec = new MediaRecorder(out.captureStream(30), recOpts);
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const stopped = new Promise((r) => { rec.onstop = r; });
     octx.drawImage(slideC, 0, 0, out.width, out.height);
     rec.start(250);
-    try { await v.play(); } catch {}
+    // The recording is driven by the media element's OWN end — an
+    // 'ended' listener + a wall-clock safety net on a timer. (The old
+    // code checked both inside the rAF paint loop; if frames stall,
+    // the check stalls with them and the ending can be cut or hang.)
     const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
-    const t0 = performance.now();
-    await new Promise((resolve) => {
+    const ended = new Promise((resolve) => {
+      if (v.ended) return resolve();
+      v.addEventListener("ended", resolve, { once: true });
+      setTimeout(resolve, (dur + 3) * 1000);
+    });
+    try { await v.play(); } catch {}
+    const paintFrame = async () => {
+      if (baseC) {
+        octx.setTransform(dlScale, 0, 0, dlScale, 0, 0);
+        octx.drawImage(baseC, 0, 0);
+        paintReelMediaFrame(octx, s, v);
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
+        await renderSlide(slideC, s, accent);
+        octx.drawImage(slideC, 0, 0, out.width, out.height);
+      }
+    };
+    let painting = true;
+    (async () => {
       let busy = false;
-      const tick = async () => {
-        if (v.ended || performance.now() - t0 > (dur + 1.5) * 1000) return resolve();
+      while (painting) {
         if (!busy) {
           busy = true;
-          try {
-            await renderSlide(slideC, s, accent);
-            octx.drawImage(slideC, 0, 0, out.width, out.height);
-          } catch {}
+          try { await paintFrame(); } catch {}
           busy = false;
         }
-        requestAnimationFrame(tick);
-      };
-      tick();
-    });
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+    })();
+    await ended;
+    painting = false;
+    // Final paint of the last frame + a short settle so the recorder
+    // flushes the tail before stopping (no dropped ending).
+    try { await paintFrame(); } catch {}
+    await new Promise((r) => setTimeout(r, 200));
     rec.stop();
     await stopped;
     v.loop = wasLoop;
