@@ -12,6 +12,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -96,6 +97,37 @@ public class MainActivity extends ComponentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        // Keep the WebView clear of the status / navigation bars. With
+        // targetSdk 35, Android 15 draws edge-to-edge by default, so without
+        // this the page's own top bar slides under the status bar and gets
+        // half-clipped. Pad the root by the system-bar (+ cutout) insets and
+        // consume them so the WebView doesn't apply them a second time via
+        // CSS safe-area insets. On API < 35 the window already fits system
+        // windows, so the insets arrive as 0 and this is a no-op.
+        View root = findViewById(android.R.id.content);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom, left, right;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.graphics.Insets sys = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                top = sys.top;
+                bottom = sys.bottom;
+                left = sys.left;
+                right = sys.right;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft();
+                right = insets.getSystemWindowInsetRight();
+            }
+            v.setPadding(left, top, right, bottom);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return WindowInsets.CONSUMED;
+            }
+            return insets.consumeSystemWindowInsets();
+        });
+        root.requestApplyInsets();
 
         webView = findViewById(R.id.webview);
         WebSettings settings = webView.getSettings();
