@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, measureReel, measureCardReel, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, measureReel, measureCardReel, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -250,7 +250,7 @@ function EditorInner() {
       if (el === "photo") {
         const d = dimsRef.current;
         const mh = d?.w ? Math.round(Math.min(1000, Math.max(380, (1022 * d.h) / d.w))) : 860;
-        return { x: 29, y: L.mediaY, w: 1022, h: mh };
+        return { x: 29, y: reelMediaTop(L, mh), w: 1022, h: mh };
       }
     }
     if (el === "photo" && t === 10) return cardRect(10, st); // locked card = the media's frame
@@ -456,6 +456,17 @@ function EditorInner() {
       setStyle({ endPhotoH: Math.round(clamp((pt.y / 1350) * 100, 15, 80) * 10) / 10 });
       return;
     }
+    if (d.mode === "moveframe") {
+      // Reel Frame: drag the media FRAME up/down (Y only — X stays locked
+      // to the measured lane). Clamped exactly like the renderer: top
+      // never above headline bottom + 8, bottom never past canvas − 8.
+      const L0 = measureReel({ ...slide, style: s0 });
+      const mh = d.box0?.h || 860;
+      const minOff = -16; // (headBottom + 8) − (headBottom + 24 gap)
+      const maxOff = Math.max(minOff, 1920 - 8 - mh - (L0.headBottom + 24));
+      setStyle({ reelMediaY: Math.round(clamp((s0.reelMediaY || 0) + dy, minOff, maxOff)) });
+      return;
+    }
     if (d.mode === "width") {
       if (d.el?.startsWith("free:") && d.el0) {
         const id = d.el.slice(5);
@@ -639,6 +650,18 @@ function EditorInner() {
     } else if (freeSel?.kind === "text") {
       dragRef.current = { el: sel, mode: "rotate", cx, cy, a0, rot0: freeSel.rotate || 0, el0: { ...freeSel } };
     } else return;
+    captureOv(e);
+  }
+
+  // Reel Frame: drag the media frame up/down (wide pill on the photo
+  // box's TOP edge). dragRef mode "moveframe" — only the Y offset
+  // (reelMediaY) changes; the media's own pan/zoom is untouched.
+  function onMoveFrameDown(e) {
+    e.stopPropagation();
+    if (sel !== "photo" || !slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    dragRef.current = { el: "photo", mode: "moveframe", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) }, box0: elBox("photo") };
     captureOv(e);
   }
 
@@ -1697,6 +1720,9 @@ function EditorInner() {
                   {sel === "photo" && Number(slide.template) === 7 && (
                     <span className="selhandle-wide" onPointerDown={onSplitDown} />
                   )}
+                  {sel === "photo" && Number(slide.template) === 9 && (
+                    <span className="selhandle-wide top" onPointerDown={onMoveFrameDown} />
+                  )}
                   {(sel === "headline" || freeSel?.kind === "text") && (<>
                     <span className="selhandle tl" onPointerDown={onHandleDown} />
                     <span className="selhandle tr" onPointerDown={onHandleDown} />
@@ -2035,6 +2061,11 @@ function EditorInner() {
               <NumSlider label="Contrast" min={0.5} max={1.6} step={0.05} value={st.contrast}
                 onChange={(v) => setStyle({ contrast: v })} />
               <Toggle label="Ulta (flip)" on={st.flipX} onClick={() => setStyle({ flipX: !st.flipX })} />
+            </>)}
+            {isReel && (<>
+              <NumSlider label="Frame upor-nich" min={-16} max={600} step={2} value={st.reelMediaY || 0}
+                onChange={(v) => setStyle({ reelMediaY: v })} display="px" />
+              <div className="sub">Media frame ta upor-nich sorano jay — canvas e media select kore frame er UPOREr handle ta dhore tan daw, ba ei slider use koro। Pasapashi (X) map onujayi lock thakbe। Frame soraleo headline er upor uthbe na, canvas er baireo jabe na।</div>
             </>)}
           </>)}
 
