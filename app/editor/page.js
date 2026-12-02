@@ -253,6 +253,7 @@ function EditorInner() {
         return { x: 29, y: L.mediaY, w: 1022, h: mh };
       }
     }
+    if (el === "photo" && t === 10) return cardRect(10, st); // locked card = the media's frame
     if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: Math.round(1350 * (Math.min(85, Math.max(10, st.endPhotoH ?? 46)) / 100)) };
     if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
     if (el === "inset" && t === 2) {
@@ -310,7 +311,14 @@ function EditorInner() {
       if (inside(elBox("photo"))) return "photo";
       return null;
     }
-    if (t === 10 && inside(elBox("watermark"), 8)) return "watermark";
+    if (t === 10) {
+      // Card Reel: the card frame is LOCKED — a hit on the card area is a
+      // hit on the MEDIA inside it ("photo"), so drags pan the media and
+      // the corner handle zooms it; the card itself never moves.
+      if (inside(elBox("watermark"), 8)) return "watermark";
+      if (inside(elBox("photo"))) return "photo";
+      return null;
+    }
     if (inside(elBox("card"))) return "card";
     if (t === 3 && inside(elBox("headline"))) return "headline";
     if (t === 5) {
@@ -379,7 +387,7 @@ function EditorInner() {
     // selected, don't switch selection or start a photo drag yet — arm a
     // tap candidate and decide at pointer-up (a real drag still moves the
     // photo when IT is selected, or swipes slides when it isn't).
-    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9)) {
+    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9 || t0 === 10)) {
       if (sel !== "photo") {
         // Background tap with another element selected: clear the
         // selection IMMEDIATELY, on pointer-down. (The old up-based check
@@ -530,10 +538,11 @@ function EditorInner() {
       // Pan inside the media frame: full canvas on covers, the photo strip
       // (endPhotoH) on the End Card, the measured media rect on the Reel
       // Frame — same focal-point model as coverDraw.
-      const fh = Number(slide.template) === 7
+      const tt = Number(slide.template);
+      const fh = tt === 7
         ? Math.round(1350 * ((s0.endPhotoH ?? 46) / 100))
-        : Number(slide.template) === 9 ? (d.box0?.h || 860) : 1350;
-      const fw = Number(slide.template) === 9 ? 1022 : 1080;
+        : tt === 9 || tt === 10 ? (d.box0?.h || 860) : 1350;
+      const fw = tt === 9 ? 1022 : tt === 10 ? (d.box0?.w || 1002) : 1080;
       const sc = Math.max(fw / dims.w, fh / dims.h) * (s0.imgZoom || 1);
       const ow = dims.w * sc - fw, oh = dims.h * sc - fh;
       const patch = {};
@@ -1682,7 +1691,7 @@ function EditorInner() {
                   {(sel === "inset" || sel === "card" || sel === "headline" || sel === "watermark" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
-                  {sel === "photo" && [1, 2, 7, 9].includes(Number(slide.template)) && (
+                  {sel === "photo" && [1, 2, 7, 9, 10].includes(Number(slide.template)) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
                   {sel === "photo" && Number(slide.template) === 7 && (
@@ -2115,12 +2124,15 @@ function EditorInner() {
                 <p className="sub">Character circle er upore — circle pichon theke ber hoye thakbe. Cover photo bodlaile abar banate hobe.</p>
               )}
             </>)}
-            {[3, 4, 5, 10].includes(Number(slide.template)) && (<>
+            {[3, 4, 5].includes(Number(slide.template)) && (<>
               <NumSlider label="Card size" min={0.6} max={1.05} step={0.01} value={st.cardScale}
                 onChange={(v) => setStyle({ cardScale: v })} display="%" />
-              <NumSlider label="Card kona" min={0} max={Number(slide.template) === 10 ? 200 : 60} step={1} value={st.cardRadius}
+              <NumSlider label="Card kona" min={0} max={60} step={1} value={st.cardRadius}
                 onChange={(v) => setStyle({ cardRadius: v })} display="px" />
             </>)}
+            {isCardReel && (
+              <div className="sub">Card Reel er card frame LOCKED — map onujayi fixed (39, 540 · 1002×839, kona 100)। Card sorano/resize hobe na; bhitore media pan/zoom hobe, watermark sorano jabe।</div>
+            )}
             {Number(slide.template) === 6 && (
               <div className="sub">Roundup template e extra kichu nai।</div>
             )}
