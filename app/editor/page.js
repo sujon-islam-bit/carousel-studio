@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, measureReel, measureCardReel, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -275,8 +275,14 @@ function EditorInner() {
       return { x: hg.x + (st.headlineX || 0) - 14, y: 800 + (st.headlineY || 0), w: hg.maxW + 28, h: 380 };
     }
     if (el === "headline" && t === 7) {
+      // The hit-box IS the painted block (measureEndCard shares the
+      // renderer's geometry, incl. its on-canvas clamp) — the old fixed
+      // 660/640 box drifted away from the drawn text, and once headlineY
+      // pushed the text off the bottom the box shrank to an unreachable
+      // sliver: the text could never be grabbed back.
       const hg = headlineGeom(7, st);
-      return { x: hg.x + (st.headlineX || 0) - 20, y: 660 + (st.headlineY || 0), w: hg.maxW + 40, h: 640 };
+      const g = measureEndCard(s);
+      return { x: hg.x + (st.headlineX || 0) - 20, y: g.y - 6, w: hg.maxW + 40, h: g.total + 12 };
     }
     if (el === "headline" && t === 8) {
       const hg = headlineGeom(8, st);
@@ -429,6 +435,7 @@ function EditorInner() {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
       size0: headSizeOf(slide),
       blockH0: t === 1 || t === 2 ? measureCover(slide).blockH : null,
+      endG0: t === 7 ? measureEndCard(slide) : null,
       el0: hit.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === hit.slice(5)) } : null,
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -454,6 +461,13 @@ function EditorInner() {
     if (d.mode === "split") {
       // End Card: the boundary follows the finger — photo height in %.
       setStyle({ endPhotoH: Math.round(clamp((pt.y / 1350) * 100, 15, 80) * 10) / 10 });
+      return;
+    }
+    if (d.mode === "shade") {
+      // Covers: the black shade grows/shrinks from the bottom — its height
+      // is the canvas bottom minus the finger's Y, clamped to the same
+      // range as the "Gradient lomba" slider it shares the value with.
+      setStyle({ gradientHeight: Math.round(clamp(1350 - pt.y, 300, 1350)) });
       return;
     }
     if (d.mode === "moveframe") {
@@ -565,8 +579,18 @@ function EditorInner() {
       // slack below it (20px with the swipe chip off) — the renderer
       // clamps headlineY to the same limit, and saving beyond it would
       // just create a dead drag zone and a "lost" element.
-      const maxDy = d.blockH0 != null ? (s0.swipeShow ? 62 : 20) : 600;
-      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, maxDy)) });
+      // End Card: same principle with its own bounds (measureEndCard) —
+      // the block can be dragged anywhere on the canvas but never past
+      // its edges, so it can never get stuck off-canvas again.
+      const isEnd = Number(slide.template) === 7 && d.endG0;
+      const minDy = isEnd ? d.endG0.minY : -600;
+      const maxDy = isEnd ? d.endG0.maxY : d.blockH0 != null ? (s0.swipeShow ? 62 : 20) : 600;
+      // A legacy slide can carry a headlineY outside the End Card bounds
+      // (that's the stuck state being recovered): start the drag from the
+      // clamped value the renderer actually shows, not the raw stored
+      // one, or the first drag would have a dead zone before it responds.
+      const baseY = isEnd ? clamp(s0.headlineY || 0, minDy, maxDy) : (s0.headlineY || 0);
+      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp(baseY + dy, minDy, maxDy)) });
     } else if (d.el === "handle") {
       setStyle({ handleOffset: Math.round(clamp((s0.handleOffset || 0) + dy, -200, 200)) });
     } else if (d.el === "inset") {
@@ -662,6 +686,19 @@ function EditorInner() {
     const pt = toCanvasPt(e);
     tapRef.current = null;
     dragRef.current = { el: "photo", mode: "moveframe", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) }, box0: elBox("photo") };
+    captureOv(e);
+  }
+
+  // Covers (Template 1/2): drag the black shade's top edge (wide pill ON
+  // the shade boundary). dragRef mode "shade" — the move handler maps the
+  // pointer's canvas Y straight to gradientHeight, the same style value
+  // the "Gradient lomba" slider edits.
+  function onShadeDown(e) {
+    e.stopPropagation();
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    dragRef.current = { el: "shade", mode: "shade", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) } };
     captureOv(e);
   }
 
@@ -1553,6 +1590,10 @@ function EditorInner() {
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
   const selBox = sel ? elBox(sel) : null;
+  // Cover shade pill position: the shade's painted top edge, shown while
+  // the photo or headline is selected on a cover slide (Template 1/2).
+  const shadeTop = isCover && (sel === "photo" || sel === "headline")
+    ? coverShadeTop(st, measureCover(slide)) : null;
 
   return (
     <Shell>
@@ -1734,6 +1775,10 @@ function EditorInner() {
                     </span>
                   </>)}
                 </div>
+              )}
+              {shadeTop != null && (
+                <span className="selhandle-wide shade" style={{ top: `${(shadeTop / cdims.h) * 100}%` }}
+                  onPointerDown={onShadeDown} role="button" aria-label="Kalo shade upor-nich" />
               )}
             </div>
           </div>
@@ -1948,6 +1993,8 @@ function EditorInner() {
                 onChange={(v) => setStyle({ gradientOpacity: v })} display="%" />
               <NumSlider label="Gradient lomba" min={300} max={1350} step={10} value={st.gradientHeight}
                 onChange={(v) => setStyle({ gradientHeight: v })} display="px" />
+              <div className="sub">Canvas e photo/headline select korle kalo shade er upor ekta handle asbe — hat diye upor-nich tan dilei shade boro/choto hobe (ei slider er value-i bodlay)।</div>
+              <Toggle label="Swipe chip (SWIPE FOR MORE)" on={st.swipeShow} onClick={() => setStyle({ swipeShow: !st.swipeShow })} />
             </>)}
             <div className="srow">
               <label>Guides</label>

@@ -197,6 +197,7 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
 .selhandle-rot{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid #6C3CE9;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 2px 8px rgba(20,10,60,.25);z-index:4}
 .selhandle-wide{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);width:66px;height:30px;border-radius:99px;background:#fff;border:2px solid #6C3CE9;pointer-events:auto;cursor:ns-resize;touch-action:none;box-shadow:0 2px 8px rgba(20,10,60,.25);z-index:4}
 .selhandle-wide.top{top:-15px;bottom:auto}
+.selhandle-wide.shade{bottom:auto;transform:translate(-50%,-50%);z-index:5}
 .selhandle-wide::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:4px;margin:-2px 0 0 -13px;border-radius:99px;background:#6C3CE9}
 .selhandle.tl{left:-19px;top:-19px;right:auto;bottom:auto}
 .selhandle.tr{top:-19px;bottom:auto}
