@@ -12,18 +12,19 @@ const DESC = {
   7: "End card — shesh slide (photo + follow line)",
   8: "Photo + niche lekha — simple post",
   9: "Reel er frame (9:16) — Tech Skills style: header + headline + clip",
+  10: "Reel (9:16) — kalo frame, gol card e clip + watermark (Energise Motiv style)",
 };
 
 export default function TemplatesPage() {
   return (
     <Shell>
       <h1>Templates</h1>
-      <div className="sub">9 ta template — prottekta alada kaj er। Ekta beche Editor e khule jabe।</div>
+      <div className="sub">10 ta template — prottekta alada kaj er। Ekta beche Editor e khule jabe।</div>
       <div style={{ height: 18 }} />
       <div className="grid">
         {TEMPLATES.map((t) => (
           <div className="card" key={t.id}>
-            <img src={t.thumb} alt="" style={t.id === 9 ? { aspectRatio: "9 / 16", objectFit: "cover" } : undefined} />
+            <img src={t.thumb} alt="" style={t.id === 9 || t.id === 10 ? { aspectRatio: "9 / 16", objectFit: "cover" } : undefined} />
             <div className="cbody">
               <b>{t.id} · {t.name}</b>
               <span>{DESC[t.id]}</span>

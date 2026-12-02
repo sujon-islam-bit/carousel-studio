@@ -3,11 +3,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, ensureFonts, measureCover, measureReel, canvasSize, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, measureReel, measureCardReel, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA" };
+const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA", watermark: "Watermark" };
 
 function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne, n, card = false, onMoveLeft, onMoveRight }) {
   const ref = useRef(null);
@@ -281,6 +281,11 @@ function EditorInner() {
       const hg = headlineGeom(8, st);
       return { x: hg.x + (st.headlineX || 0) - 10, y: 250 + (st.headlineY || 0), w: hg.maxW + 20, h: 700 };
     }
+    if (el === "watermark" && t === 10) {
+      // Card Reel watermark (measured spot inside the card — render.js).
+      const m = measureCardReel(s);
+      return { x: m.wm.cx - m.wm.w / 2, y: m.wm.top, w: m.wm.w, h: m.wm.size };
+    }
     if (el === "card") return cardRect(t, st);
     return null;
   }
@@ -305,6 +310,7 @@ function EditorInner() {
       if (inside(elBox("photo"))) return "photo";
       return null;
     }
+    if (t === 10 && inside(elBox("watermark"), 8)) return "watermark";
     if (inside(elBox("card"))) return "card";
     if (t === 3 && inside(elBox("headline"))) return "headline";
     if (t === 5) {
@@ -354,7 +360,7 @@ function EditorInner() {
     if (!hit) return null;
     if (hit === "headline" || hit === "body" || hit === "cta") return "text";
     if (hit === "handle") return "handle";
-    if (hit === "photo" || hit === "inset" || hit === "card") return "photo";
+    if (hit === "photo" || hit === "inset" || hit === "card" || hit === "watermark") return "photo";
     if (hit.startsWith("free:")) {
       const el = (slide.elements || []).find((x) => x.id === hit.slice(5));
       return el?.kind === "image" ? "photo" : "text";
@@ -496,6 +502,8 @@ function EditorInner() {
       } else if (d.el === "card" && d.box0) {
         const nw = Math.max(60, pt.x - d.box0.x);
         setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.3, 2) * 100) / 100 });
+      } else if (d.el === "watermark") {
+        setStyle({ wmSize: Math.round(clamp((s0.wmSize || 47) + dy, 16, 320)) });
       } else if (d.el === "headline") {
         setStyle({ headlineSize: Math.round(clamp((d.size0 || 100) + dy, 30, 240)) });
       }
@@ -546,6 +554,8 @@ function EditorInner() {
       setStyle({ insetCX: Math.round(clamp(cx0 + dx, 0, 1080)), insetCY: Math.round(clamp(cy0 + dy, 0, 1350)) });
     } else if (d.el === "card") {
       setStyle({ cardX: Math.round(clamp((s0.cardX || 0) + dx, -500, 500)), cardY: Math.round(clamp((s0.cardY || 0) + dy, -700, 700)) });
+    } else if (d.el === "watermark") {
+      setStyle({ wmX: Math.round(clamp((s0.wmX || 0) + dx, -520, 520)), wmY: Math.round(clamp((s0.wmY || 0) + dy, -820, 820)) });
     }
   }
 
@@ -701,7 +711,7 @@ function EditorInner() {
           return;
         }
       }
-      if ((tplParam >= 1 && tplParam <= 6) || tplParam === 9) {
+      if ((tplParam >= 1 && tplParam <= 6) || tplParam === 9 || tplParam === 10) {
         const s = blankSlide(tplParam);
         if (tplParam === 1) {
           s.image = "/demo/demo-cover.jpg";
@@ -726,6 +736,8 @@ function EditorInner() {
         } else if (tplParam === 9) {
           s.image = "/demo/demo-media.jpg";
           s.headline = "China is turning LED screens into *real moving 3D* displays";
+        } else if (tplParam === 10) {
+          s.image = "/demo/demo-media.jpg";
         }
         setSlides([s]);
       } else {
@@ -1161,8 +1173,15 @@ function EditorInner() {
     // on a 65 s test. So: keep this first render as the static base and
     // per frame repaint ONLY the media lane with the live video frame.
     const fastReel = Number(s.template) === 9 && !(s.elements && s.elements.length);
+    // Card Reel fast path: the black frame is static too — per frame only
+    // the card's media + watermark are repainted (paintCardMediaFrame).
+    const fastCard = Number(s.template) === 10 && !(s.elements && s.elements.length);
+    let cardWmImg = null;
+    if (fastCard && styleOf(s).wmImage) {
+      try { cardWmImg = await loadMedia(styleOf(s).wmImage, "image"); } catch {}
+    }
     let baseC = null;
-    if (fastReel) {
+    if (fastReel || fastCard) {
       baseC = document.createElement("canvas");
       baseC.width = slideC.width;
       baseC.height = slideC.height;
@@ -1201,7 +1220,8 @@ function EditorInner() {
       if (baseC) {
         octx.setTransform(dlScale, 0, 0, dlScale, 0, 0);
         octx.drawImage(baseC, 0, 0);
-        paintReelMediaFrame(octx, s, v);
+        if (fastCard) paintCardMediaFrame(octx, s, v, cardWmImg);
+        else paintReelMediaFrame(octx, s, v);
         octx.setTransform(1, 0, 0, 1, 0, 0);
       } else {
         await renderSlide(slideC, s, accent);
@@ -1493,8 +1513,9 @@ function EditorInner() {
   const needs = tpl.needs;
   const isCover = [1, 2].includes(Number(slide.template));
   const isReel = Number(slide.template) === 9;
+  const isCardReel = Number(slide.template) === 10;
   const hasHandle = isCover || isReel; // covers: Handle Line · reel: post header
-  const isInner = [3, 4, 5, 6, 7, 8, 9].includes(Number(slide.template));
+  const isInner = [3, 4, 5, 6, 7, 8, 9, 10].includes(Number(slide.template));
   const dlDims = canvasSize((dlSel.size ? slides[Math.min(...dlSel)] : slide)?.template);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
@@ -1555,7 +1576,7 @@ function EditorInner() {
                   </button>
                 </>)}
               </div>
-              <div className="menu-info">{isReel ? "Instagram Reel (9:16)" : "Instagram Post (4:5)"} • {cdims.w}px × {cdims.h}px • {slides.length} slides</div>
+              <div className="menu-info">{isReel || isCardReel ? "Instagram Reel (9:16)" : "Instagram Post (4:5)"} • {cdims.w}px × {cdims.h}px • {slides.length} slides</div>
               <div className="menu-list">
                 <button className="menu-row" disabled={!past.length} onClick={() => { setMenuOpen(false); undo(); }}>
                   <svg {...svgP} width={19} height={19}><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg><span>Undo</span>
@@ -1609,7 +1630,7 @@ function EditorInner() {
 
       <div className={`ed-layout${cat ? " panel-open" : ""}${sheetDrag ? " sheet-drag" : ""}`} style={{ "--sheet-h": `${sheetH}dvh` }}>
         <div className="stage">
-          <div className="preview" style={{ aspectRatio: `${cdims.w} / ${cdims.h}`, ...(isReel ? { width: "min(400px, 100%)" } : {}) }}>
+          <div className="preview" style={{ aspectRatio: `${cdims.w} / ${cdims.h}`, ...(isReel || isCardReel ? { width: "min(400px, 100%)" } : {}) }}>
             <canvas ref={mainRef} width={cdims.w} height={cdims.h} />
             {guides && (
               <div className="guides">
@@ -1649,12 +1670,16 @@ function EditorInner() {
                       <button onClick={() => openQuickUpload("main")}>Upload</button>
                       {slide.image && <button onClick={() => update({ image: "", mediaType: "image" })}>Clear</button>}
                     </>)}
+                    {sel === "watermark" && (<>
+                      <button onClick={() => setStyle({ wmX: 0, wmY: 0 })}>Reset position</button>
+                      <button onClick={() => setStyle({ wmShow: false })}>Hide</button>
+                    </>)}
                     {freeSel && (<>
                       {freeSel.kind === "image" && <button onClick={() => openQuickUpload("free", freeSel.id)}>Upload</button>}
                       <button onClick={() => deleteEl(freeSel.id)}>Delete</button>
                     </>)}
                   </span>
-                  {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
+                  {(sel === "inset" || sel === "card" || sel === "headline" || sel === "watermark" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
                   {sel === "photo" && [1, 2, 7, 9].includes(Number(slide.template)) && (
@@ -1941,6 +1966,30 @@ function EditorInner() {
                 )}
               </div>
             )}
+            {isCardReel && (
+              <div className="field">
+                <label>Watermark (card er bhitore, niche majhe)</label>
+                <Toggle label="Watermark dekhao" on={st.wmShow !== false} onClick={() => setStyle({ wmShow: st.wmShow === false })} />
+                <div className="srow">
+                  <label>Text</label>
+                  <input type="text" style={{ flex: 1 }} value={st.wmText ?? "RBZ"}
+                    onChange={(e) => setStyle({ wmText: e.target.value })} />
+                </div>
+                <label className={`drop${st.wmImage ? " filled" : ""}`}>
+                  <b>{st.wmImage ? "Logo ache — bodlate tap koro" : "Logo chobi upload koro (chaile)"}</b>
+                  <br />logo dile text er bodle logo bosbe
+                  <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => setStyle({ wmImage: d })); }} />
+                </label>
+                {st.wmImage && (
+                  <button className="btn danger" style={{ width: "100%", marginTop: 8 }} onClick={() => setStyle({ wmImage: "" })}>Logo muchho (text bosbe)</button>
+                )}
+                <NumSlider label="Watermark size" min={16} max={320} step={1} value={st.wmSize ?? 47}
+                  onChange={(v) => setStyle({ wmSize: v })} display="px" />
+                <NumSlider label="Watermark opacity" min={10} max={100} step={1} value={st.wmOpacity ?? 90}
+                  onChange={(v) => setStyle({ wmOpacity: v })} display="%" />
+                <div className="sub">Canvas e watermark drag kore sorano jay, corner handle diye boro/choto hoy।</div>
+              </div>
+            )}
             {slide.mediaType === "video" && slide.image && (<>
               <div className="row" style={{ marginBottom: 9 }}>
                 <button className="btn" onClick={() => setVidPlaying(!vidPlaying)}>{vidPlaying ? "⏸ Pause" : "▶ Play"}</button>
@@ -2008,7 +2057,7 @@ function EditorInner() {
               </>)}
               {isReel && <div className="sub">Avatar photo Media panel theke upload hoy (Gol media jayga). Size slider diye puro header (avatar + nam + handle) boro/choto hoy.</div>}
             </>)}
-            {!hasHandle && <div className="sub">Handle Line sudhu cover template (1 / 2) ar Reel Frame (9) e thake</div>}
+            {!hasHandle && <div className="sub">{isCardReel ? "Card Reel e Handle Line nai — watermark pabe Media panel e" : "Handle Line sudhu cover template (1 / 2) ar Reel Frame (9) e thake"}</div>}
           </>)}
 
           {cat === "slide" && (<>
@@ -2066,10 +2115,10 @@ function EditorInner() {
                 <p className="sub">Character circle er upore — circle pichon theke ber hoye thakbe. Cover photo bodlaile abar banate hobe.</p>
               )}
             </>)}
-            {[3, 4, 5].includes(Number(slide.template)) && (<>
+            {[3, 4, 5, 10].includes(Number(slide.template)) && (<>
               <NumSlider label="Card size" min={0.6} max={1.05} step={0.01} value={st.cardScale}
                 onChange={(v) => setStyle({ cardScale: v })} display="%" />
-              <NumSlider label="Card kona" min={0} max={60} step={1} value={st.cardRadius}
+              <NumSlider label="Card kona" min={0} max={Number(slide.template) === 10 ? 200 : 60} step={1} value={st.cardRadius}
                 onChange={(v) => setStyle({ cardRadius: v })} display="px" />
             </>)}
             {Number(slide.template) === 6 && (
