@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, ensureFonts, measureCover, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, ensureFonts, measureCover, measureReel, canvasSize, insetCenter, cardRect, getVideoEl, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -14,10 +14,13 @@ function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, 
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
+  const dims = canvasSize(slide?.template);
+  const isReel = dims.h > dims.w * 1.3;
   return (
     <span className={`thumbwrap${card ? " slidecardwrap" : ""}`}>
-      <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide">
-        <canvas ref={ref} width={1080} height={1350} />
+      <button className={`thumb${active ? " active" : ""}`} onClick={onClick} aria-label="slide"
+        style={isReel ? (card ? { aspectRatio: "9/16" } : { width: 37 }) : undefined}>
+        <canvas ref={ref} width={dims.w} height={dims.h} />
       </button>
       {n != null && <span className="thumbnum">{n}</span>}
       <button className="thumbdots" aria-label="Slide menu"
@@ -41,9 +44,10 @@ function DlThumb({ slide, accent, n, on, onClick, badge }) {
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
+  const dims = canvasSize(slide?.template);
   return (
     <button type="button" className={`dl-thumb${on ? " on" : ""}`} onClick={onClick} aria-label={`slide ${n}`}>
-      <canvas ref={ref} width={1080} height={1350} />
+      <canvas ref={ref} width={dims.w} height={dims.h} />
       <span className="n">{n}</span>
       {badge && <span className="vidtag">VIDEO</span>}
       {on && <span className="tick">✓</span>}
@@ -129,6 +133,8 @@ function EditorInner() {
   const prevRef = useRef(null);
   const restoringRef = useRef(false);
   const slide = slides?.[current];
+  // Canvas size is a template property (Reel Frame = 1080×1920).
+  const cdims = canvasSize(slide?.template);
 
   // ---- Canva-style direct canvas editing ----
   const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
@@ -233,6 +239,20 @@ function EditorInner() {
     if (el === "body" && Number(s.template) === 5) return { x: 70, y: 80, w: 940, h: 430 };
     if (el === "cta" && Number(s.template) === 5) return { x: 70, y: 520, w: 940, h: 190 };
     const t = Number(s.template);
+    if (t === 9) {
+      // Reel Frame boxes (measured layout — see render.js reel section).
+      const L = measureReel(s);
+      if (el === "handle") return { x: 48, y: L.headerTop - 8, w: 640, h: 122 };
+      if (el === "headline") {
+        const hg9 = headlineGeom(9, st);
+        return { x: hg9.x + (st.headlineX || 0) - 18, y: L.capTop - 22, w: hg9.maxW + 36, h: L.blockH + 34 };
+      }
+      if (el === "photo") {
+        const d = dimsRef.current;
+        const mh = d?.w ? Math.round(Math.min(1000, Math.max(380, (1022 * d.h) / d.w))) : 860;
+        return { x: 29, y: L.mediaY, w: 1022, h: mh };
+      }
+    }
     if (el === "photo" && t === 7) return { x: 0, y: 0, w: 1080, h: Math.round(1350 * (Math.min(85, Math.max(10, st.endPhotoH ?? 46)) / 100)) };
     if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
     if (el === "inset" && t === 2) {
@@ -279,6 +299,12 @@ function EditorInner() {
       if (inside(elBox("headline"))) return "headline";
       return "photo";
     }
+    if (t === 9) {
+      if (inside(elBox("handle"))) return "handle";
+      if (inside(elBox("headline"))) return "headline";
+      if (inside(elBox("photo"))) return "photo";
+      return null;
+    }
     if (inside(elBox("card"))) return "card";
     if (t === 3 && inside(elBox("headline"))) return "headline";
     if (t === 5) {
@@ -295,7 +321,15 @@ function EditorInner() {
 
   function toCanvasPt(e) {
     const rect = mainRef.current.getBoundingClientRect();
-    return { x: (e.clientX - rect.left) * (1080 / rect.width), y: (e.clientY - rect.top) * (1350 / rect.height) };
+    return { x: (e.clientX - rect.left) * (cdims.w / rect.width), y: (e.clientY - rect.top) * (cdims.h / rect.height) };
+  }
+
+  // The headline's effective (auto-fitted) size for drag starts.
+  function headSizeOf(s) {
+    const t = Number(s?.template);
+    if (t === 1 || t === 2) return measureCover(s).size;
+    if (t === 9) return measureReel(s).size;
+    return styleOf(s).headlineSize;
   }
 
   function startDrag(e, mode) {
@@ -304,7 +338,7 @@ function EditorInner() {
     const t = Number(slide.template);
     dragRef.current = {
       el: sel, mode, sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(sel),
-      size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+      size0: headSizeOf(slide),
       el0: sel?.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === sel.slice(5)) } : null,
     };
     const ov = mainRef.current?.parentElement?.querySelector(".cv-overlay");
@@ -339,7 +373,7 @@ function EditorInner() {
     // selected, don't switch selection or start a photo drag yet — arm a
     // tap candidate and decide at pointer-up (a real drag still moves the
     // photo when IT is selected, or swipes slides when it isn't).
-    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7)) {
+    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9)) {
       if (sel !== "photo") {
         // Background tap with another element selected: clear the
         // selection IMMEDIATELY, on pointer-down. (The old up-based check
@@ -379,7 +413,7 @@ function EditorInner() {
     const t = Number(slide.template);
     dragRef.current = {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
-      size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+      size0: headSizeOf(slide),
       blockH0: t === 1 || t === 2 ? measureCover(slide).blockH : null,
       el0: hit.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === hit.slice(5)) } : null,
     };
@@ -472,12 +506,12 @@ function EditorInner() {
       if (d.el0.kind === "text") {
         updateEl(id, {
           x: Math.round(clamp(d.el0.x + dx, -200, 1080)),
-          y: Math.round(clamp(d.el0.y + dy, -80, 1350)),
+          y: Math.round(clamp(d.el0.y + dy, -80, cdims.h)),
         });
       } else {
         updateEl(id, {
           cx: Math.round(clamp(d.el0.cx + dx, 0, 1080)),
-          cy: Math.round(clamp(d.el0.cy + dy, 0, 1350)),
+          cy: Math.round(clamp(d.el0.cy + dy, 0, cdims.h)),
         });
       }
       return;
@@ -486,10 +520,14 @@ function EditorInner() {
       const dims = dimsRef.current;
       if (!dims) return;
       // Pan inside the media frame: full canvas on covers, the photo strip
-      // (endPhotoH) on the End Card — same focal-point model as coverDraw.
-      const fh = Number(slide.template) === 7 ? Math.round(1350 * ((s0.endPhotoH ?? 46) / 100)) : 1350;
-      const sc = Math.max(1080 / dims.w, fh / dims.h) * (s0.imgZoom || 1);
-      const ow = dims.w * sc - 1080, oh = dims.h * sc - fh;
+      // (endPhotoH) on the End Card, the measured media rect on the Reel
+      // Frame — same focal-point model as coverDraw.
+      const fh = Number(slide.template) === 7
+        ? Math.round(1350 * ((s0.endPhotoH ?? 46) / 100))
+        : Number(slide.template) === 9 ? (d.box0?.h || 860) : 1350;
+      const fw = Number(slide.template) === 9 ? 1022 : 1080;
+      const sc = Math.max(fw / dims.w, fh / dims.h) * (s0.imgZoom || 1);
+      const ow = dims.w * sc - fw, oh = dims.h * sc - fh;
       const patch = {};
       if (ow > 1) patch.imgX = Math.round(clamp(s0.imgX - (dx / ow) * 100, 0, 100) * 10) / 10;
       if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
@@ -663,7 +701,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 6) {
+      if ((tplParam >= 1 && tplParam <= 6) || tplParam === 9) {
         const s = blankSlide(tplParam);
         if (tplParam === 1) {
           s.image = "/demo/demo-cover.jpg";
@@ -685,6 +723,9 @@ function EditorInner() {
           s.headline = "THE LAST *24 HOURS* IN TECH";
           s.rows = ["NEURALINK GETS FDA NOD FOR *BRAIN IMPLANT* TRIAL", "CHINA BUILDS LED WALLS THAT *MOVE IN 3D*", "NOTHING LAUNCHES *AI EARBUDS* ON DEC 8"];
           s.rowImages = ["/demo/demo-news.jpg", "/demo/demo-cover.jpg", "/demo/demo-media.jpg"];
+        } else if (tplParam === 9) {
+          s.image = "/demo/demo-media.jpg";
+          s.headline = "China is turning LED screens into *real moving 3D* displays";
         }
         setSlides([s]);
       } else {
@@ -847,7 +888,7 @@ function EditorInner() {
         // one line step interleaves the copy's lines with the original's.
         const h = measureFreeText(copy).h;
         let ny = src.y + h + 24;
-        if (ny + h > 1350 - 16) ny = src.y - h - 24;
+        if (ny + h > cdims.h - 16) ny = src.y - h - 24;
         copy.y = ny >= 16 ? ny : src.y + 36;
       }
       else { copy.cx += 36; copy.cy += 36; }
@@ -862,20 +903,21 @@ function EditorInner() {
       // a FULL block height away — below the original if it fits on canvas,
       // else above it, else centred — so the two blocks can never overlap.
       const isT3 = Number(slide.template) === 3;
-      const L = isT3 ? null : measureCover(slide);
+      const isT9 = Number(slide.template) === 9;
+      const L = isT3 ? null : isT9 ? measureReel(slide) : measureCover(slide);
       const el = {
         id: newElId(), kind: "text", text: slide.headline || "",
-        x: isT3 ? headlineGeom(3, stl).x + (stl.headlineX || 0) : 54 + (stl.headlineX || 0),
+        x: isT3 ? headlineGeom(3, stl).x + (stl.headlineX || 0) : headlineGeom(Number(slide.template), stl).x + (stl.headlineX || 0),
         y: 0,
         size: isT3 ? (stl.headlineSize || 84) : L.size,
         color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase,
         fontFamily: stl.fontFamily || "Anton",
         maxW: headlineGeom(Number(slide.template), stl).maxW,
       };
-      const origTop = isT3 ? 815 + (stl.headlineY || 0) : L.topY;
+      const origTop = isT3 ? 815 + (stl.headlineY || 0) : isT9 ? L.capTop - 16 : L.topY;
       const copyH = measureFreeText(el).h;
       const blockH = Math.max(isT3 ? copyH : L.blockH, copyH);
-      const GAP = 40, EDGE = 16, CH = 1350;
+      const GAP = 40, EDGE = 16, CH = cdims.h;
       let y = origTop + blockH + GAP;
       if (y + copyH > CH - EDGE) y = origTop - copyH - GAP;
       if (y < EDGE) y = Math.max(EDGE, Math.round((CH - copyH) / 2));
@@ -924,7 +966,9 @@ function EditorInner() {
     const stl = styleOf(slide);
     const y = Number(slide.template) === 3
       ? 815 + (stl.headlineY || 0) + 300
-      : measureCover(slide).topY + measureCover(slide).blockH + 28;
+      : Number(slide.template) === 9
+        ? measureReel(slide).mediaY + 900
+        : measureCover(slide).topY + measureCover(slide).blockH + 28;
     addEl({ id: newElId(), kind: "text", text: slide.subheadline || "", x: 70, y, size: stl.subSize || 52, color: stl.subColor || "#FFFFFF", opacity: stl.subOpacity ?? 85, caps: !!stl.subCaps, fontFamily: stl.fontFamily || "Anton", maxW: 940 });
     showToast("Subheadline copy hoiche ✓");
   }
@@ -1084,8 +1128,8 @@ function EditorInner() {
     await renderSlide(tmp, slide, accent);
     if (dlScale === 1) return tmp;
     const out = document.createElement("canvas");
-    out.width = Math.round(1080 * dlScale);
-    out.height = Math.round(1350 * dlScale);
+    out.width = Math.round(tmp.width * dlScale);
+    out.height = Math.round(tmp.height * dlScale);
     const ctx = out.getContext("2d");
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(tmp, 0, 0, out.width, out.height);
@@ -1102,9 +1146,18 @@ function EditorInner() {
     const wasLoop = v.loop;
     v.loop = false;
     const slideC = document.createElement("canvas");
+    v.pause();
+    try { v.currentTime = 0; } catch {}
+    await new Promise((r) => {
+      const t = setTimeout(r, 700);
+      v.onseeked = () => { clearTimeout(t); r(); };
+    });
+    // Render once first: the output canvas takes the SLIDE's canvas size
+    // (1080×1920 for the Reel Frame, 1080×1350 for carousels).
+    await renderSlide(slideC, s, accent);
     const out = document.createElement("canvas");
-    out.width = Math.round(1080 * dlScale);
-    out.height = Math.round(1350 * dlScale);
+    out.width = Math.round(slideC.width * dlScale);
+    out.height = Math.round(slideC.height * dlScale);
     const octx = out.getContext("2d");
     const mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
       .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
@@ -1112,13 +1165,6 @@ function EditorInner() {
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const stopped = new Promise((r) => { rec.onstop = r; });
-    v.pause();
-    try { v.currentTime = 0; } catch {}
-    await new Promise((r) => {
-      const t = setTimeout(r, 700);
-      v.onseeked = () => { clearTimeout(t); r(); };
-    });
-    await renderSlide(slideC, s, accent);
     octx.drawImage(slideC, 0, 0, out.width, out.height);
     rec.start(250);
     try { await v.play(); } catch {}
@@ -1406,7 +1452,10 @@ function EditorInner() {
   const tpl = TEMPLATES.find((t) => t.id === Number(slide.template)) || TEMPLATES[0];
   const needs = tpl.needs;
   const isCover = [1, 2].includes(Number(slide.template));
-  const isInner = [3, 4, 5, 6, 7, 8].includes(Number(slide.template));
+  const isReel = Number(slide.template) === 9;
+  const hasHandle = isCover || isReel; // covers: Handle Line · reel: post header
+  const isInner = [3, 4, 5, 6, 7, 8, 9].includes(Number(slide.template));
+  const dlDims = canvasSize((dlSel.size ? slides[Math.min(...dlSel)] : slide)?.template);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
@@ -1466,7 +1515,7 @@ function EditorInner() {
                   </button>
                 </>)}
               </div>
-              <div className="menu-info">Instagram Post (4:5) • 1080px × 1350px • {slides.length} slides</div>
+              <div className="menu-info">{isReel ? "Instagram Reel (9:16)" : "Instagram Post (4:5)"} • {cdims.w}px × {cdims.h}px • {slides.length} slides</div>
               <div className="menu-list">
                 <button className="menu-row" disabled={!past.length} onClick={() => { setMenuOpen(false); undo(); }}>
                   <svg {...svgP} width={19} height={19}><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg><span>Undo</span>
@@ -1520,8 +1569,8 @@ function EditorInner() {
 
       <div className={`ed-layout${cat ? " panel-open" : ""}${sheetDrag ? " sheet-drag" : ""}`} style={{ "--sheet-h": `${sheetH}dvh` }}>
         <div className="stage">
-          <div className="preview">
-            <canvas ref={mainRef} width={1080} height={1350} />
+          <div className="preview" style={{ aspectRatio: `${cdims.w} / ${cdims.h}`, ...(isReel ? { width: "min(400px, 100%)" } : {}) }}>
+            <canvas ref={mainRef} width={cdims.w} height={cdims.h} />
             {guides && (
               <div className="guides">
                 <div className="g-box" /><div className="g-v" /><div className="g-h" />
@@ -1532,8 +1581,8 @@ function EditorInner() {
               onPointerUp={onCvUp} onPointerCancel={onCvUp}>
               {sel && selBox && (
                 <div className="selbox" style={{
-                  left: `${(selBox.x / 1080) * 100}%`, top: `${(selBox.y / 1350) * 100}%`,
-                  width: `${(selBox.w / 1080) * 100}%`, height: `${(selBox.h / 1350) * 100}%`,
+                  left: `${(selBox.x / cdims.w) * 100}%`, top: `${(selBox.y / cdims.h) * 100}%`,
+                  width: `${(selBox.w / cdims.w) * 100}%`, height: `${(selBox.h / cdims.h) * 100}%`,
                 }}>
                   <span className="selname">{selName}</span>
                   <span className="selbar" style={sel === "photo" ? { top: 6, left: 6 } : undefined}
@@ -1568,7 +1617,7 @@ function EditorInner() {
                   {(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
-                  {sel === "photo" && [1, 2, 7].includes(Number(slide.template)) && (
+                  {sel === "photo" && [1, 2, 7, 9].includes(Number(slide.template)) && (
                     <span className="selhandle" onPointerDown={onHandleDown} />
                   )}
                   {sel === "photo" && Number(slide.template) === 7 && (
@@ -1652,10 +1701,10 @@ function EditorInner() {
                 <label>{Number(slide.template) === 8 ? "Title (puropuri nil rong)" : "Headline"}</label>
                 <textarea ref={headlineRef} rows={3} value={slide.headline} onChange={(e) => update({ headline: e.target.value })} />
                 <FieldBtns inputRef={headlineRef} text={slide.headline} id="headline" copied={copied} setCopied={setCopied} />
-                <div className="hint"><i>*tara*</i> diye ghera shobdo accent rong hobe</div>
+                <div className="hint"><i>*tara*</i> diye ghera shobdo {isReel ? "BOLD hobe (reel format — rong na)" : "accent rong hobe"}</div>
               </div>
             )}
-            {[1, 2, 3, 7].includes(Number(slide.template)) && (
+            {[1, 2, 3, 7, 9].includes(Number(slide.template)) && (
               <div className="field">
                 <label>Subheadline</label>
                 <Toggle label="Subheadline" on={st.subShow} onClick={() => setStyle({ subShow: !st.subShow })} />
@@ -1744,6 +1793,7 @@ function EditorInner() {
                   ))}
                 </div>
               </div>
+              {!isReel && (<>
               <div className="srow">
                 <label>Font</label>
                 <div className="chiprow" style={{ margin: 0 }}>
@@ -1753,6 +1803,8 @@ function EditorInner() {
                 </div>
               </div>
               <Toggle label="SOB CAPS" on={st.uppercase} onClick={() => setStyle({ uppercase: !st.uppercase })} />
+              </>)}
+              {isReel && <div className="sub">Reel headline er font format ei fixed (Tech Skills reel er moto) — sentence case, *mark* kora ongsho bold.</div>}
             </>)}
             {needs.includes("body") && (<>
               <NumSlider label="Body size" min={28} max={60} step={1} value={st.bodySize}
@@ -1824,7 +1876,7 @@ function EditorInner() {
                 )}
                 <NumSlider label="Centre X" min={0} max={1080} step={2} value={freeSel.cx}
                   onChange={(v) => updateEl(freeSel.id, { cx: v })} display="px" />
-                <NumSlider label="Centre Y" min={0} max={1350} step={2} value={freeSel.cy}
+                <NumSlider label="Centre Y" min={0} max={cdims.h} step={2} value={freeSel.cy}
                   onChange={(v) => updateEl(freeSel.id, { cy: v })} display="px" />
                 {freeSel.shape === "circle" && (
                   <Toggle label="White ring" on={!!freeSel.ring} onClick={() => updateEl(freeSel.id, { ring: !freeSel.ring })} />
@@ -1859,10 +1911,10 @@ function EditorInner() {
             </>)}
             {needs.includes("image2") && (
               <div className="field">
-                <label>Gol media</label>
+                <label>{isReel ? "Avatar photo (header er gol jayga)" : "Gol media"}</label>
                 <label className={`drop${slide.image2 ? " filled" : ""}`}>
                   <b>{slide.image2 ? (slide.mediaType2 === "video" ? "Gol video ache — bodlate tap koro" : "Gol chobi ache — bodlate tap koro") : "Gol chobi / video upload koro"}</b>
-                  <br />circle er vitore bosbe — video dile cholteo thakbe
+                  <br />{isReel ? "header er gol jaygay bosbe — khali thakle page er nam er logo dekhabe" : "circle er vitore bosbe — video dile cholteo thakbe"}
                   <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
                 </label>
               </div>
@@ -1889,24 +1941,34 @@ function EditorInner() {
           </>)}
 
           {cat === "handle" && (<>
-            {isCover && (<>
+            {hasHandle && (<>
+              {isReel && (
+                <div className="srow">
+                  <label>Page name</label>
+                  <input type="text" style={{ flex: 1 }} value={st.reelName ?? "The Algorithm AI"}
+                    onChange={(e) => setStyle({ reelName: e.target.value })} />
+                </div>
+              )}
               <div className="srow">
-                <label>Handle Line</label>
+                <label>{isReel ? "@Handle" : "Handle Line"}</label>
                 <input type="text" style={{ flex: 1 }} value={st.handle}
                   onChange={(e) => setStyle({ handle: e.target.value })} />
                 <button className={`tgl${st.handleShow ? " on" : ""}`} onClick={() => setStyle({ handleShow: !st.handleShow })} aria-label="handle toggle" />
               </div>
-              <NumSlider label="Handle Line size" min={28} max={72} step={1} value={st.handleSize}
+              <NumSlider label={isReel ? "Header size" : "Handle Line size"} min={28} max={72} step={1} value={st.handleSize}
                 onChange={(v) => setStyle({ handleSize: v })} display="px" />
               <NumSlider label="Handle Line gap" min={10} max={200} step={1} value={st.handleGap ?? 54}
                 onChange={(v) => setStyle({ handleGap: v })} display="px" />
               <NumSlider label="Handle Line offset" min={-200} max={200} step={1} value={st.handleOffset ?? 0}
                 onChange={(v) => setStyle({ handleOffset: v })} display="px" />
-              <Toggle label="Swipe chip" on={st.swipeShow} onClick={() => setStyle({ swipeShow: !st.swipeShow })} />
-              <NumSlider label="Swipe size" min={18} max={48} step={1} value={st.swipeSize}
-                onChange={(v) => setStyle({ swipeSize: v })} display="px" />
+              {!isReel && (<>
+                <Toggle label="Swipe chip" on={st.swipeShow} onClick={() => setStyle({ swipeShow: !st.swipeShow })} />
+                <NumSlider label="Swipe size" min={18} max={48} step={1} value={st.swipeSize}
+                  onChange={(v) => setStyle({ swipeSize: v })} display="px" />
+              </>)}
+              {isReel && <div className="sub">Avatar photo Media panel theke upload hoy (Gol media jayga). Size slider diye puro header (avatar + nam + handle) boro/choto hoy.</div>}
             </>)}
-            {!isCover && <div className="sub">Handle Line sudhu cover template (1 / 2) e thake</div>}
+            {!hasHandle && <div className="sub">Handle Line sudhu cover template (1 / 2) ar Reel Frame (9) e thake</div>}
           </>)}
 
           {cat === "slide" && (<>
@@ -2062,7 +2124,7 @@ function EditorInner() {
             </button>
             <div className="dl-hint">Row te tap kore PNG / JPG bodlaw</div>
             <div className="dl-label">Size</div>
-            <div className="dl-sizepx">{Math.round(1080 * dlScale).toLocaleString("en-US")} × {Math.round(1350 * dlScale).toLocaleString("en-US")} px</div>
+            <div className="dl-sizepx">{Math.round(dlDims.w * dlScale).toLocaleString("en-US")} × {Math.round(dlDims.h * dlScale).toLocaleString("en-US")} px</div>
             <NumSlider label="Scale" min={0.5} max={2} step={0.25} value={dlScale}
               onChange={setDlScale} display="×" />
             {dlFormat === "jpg" && (<>
