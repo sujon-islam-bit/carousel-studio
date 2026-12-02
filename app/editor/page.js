@@ -1574,12 +1574,7 @@ function EditorInner() {
             <span className="dots" aria-hidden="true">
               {slides.map((_, i) => <span key={i} className={`dot${i === current ? " on" : ""}`} />)}
             </span>
-            <span>Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</span>
           </button>
-          <div className="sub slide-meta-desktop">Slide {current + 1} / {slides.length} · 1080 × 1350 · PNG</div>
-          {sel
-            ? <div className="sub selhint">Selected: {selName} — drag kore soraw{(sel === "inset" || sel === "card" || sel === "headline" || sel?.startsWith("free:")) ? ", corner dhore boro/choto koro" : ""}{sel === "headline" ? ", side dhore chowra, gol handle dhore ghurao" : ""}{freeSel?.kind === "text" ? ", gol handle dhore ghurao" : ""}{sel === "photo" && Number(slide.template) === 7 ? ", corner dhore zoom, nicher handle dhore photo/black vag koro" : ""}{sel === "photo" && [1, 2].includes(Number(slide.template)) ? ", corner dhore zoom koro" : ""}</div>
-            : <div className="sub">Canvas e tap kore element select koro, drag kore soraw</div>}
         </div>
 
         {cat && (

@@ -375,7 +375,7 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
   .main.bare{height:100dvh;overflow:hidden}
   .ed-layout{flex:1;min-height:0}
   .ed-layout .stage{flex:1;min-height:0;margin-top:0;margin-bottom:0;overflow:hidden;container-type:size}
-  .ed-layout .preview{flex:none;width:min(500px,100%);width:min(500px,94%,max(84px,calc((100cqh - 108px)*0.8)))}
+  .ed-layout .preview{flex:none;width:min(500px,100%);width:min(500px,94%,max(84px,calc((100cqh - 76px)*0.8)))}
   .ed-layout .catpanel{height:var(--sheet-h,86dvh);max-height:none;overflow:hidden;display:flex;flex-direction:column;flex:none;border-radius:18px 18px 0 0;transition:height .28s ease}
   .ed-layout.sheet-drag .catpanel{transition:none}
   .sheet-handle{display:flex;justify-content:center;padding:9px 0 4px;cursor:grab;touch-action:none;flex:none}
