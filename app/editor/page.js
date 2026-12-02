@@ -842,19 +842,45 @@ function EditorInner() {
       if (!src) return;
       const copy = JSON.parse(JSON.stringify(src));
       copy.id = newElId();
-      if (copy.kind === "text") { copy.x += 36; copy.y += 36; }
+      if (copy.kind === "text") {
+        // Offset by a full block height, never +36px: a smaller offset than
+        // one line step interleaves the copy's lines with the original's.
+        const h = measureFreeText(copy).h;
+        let ny = src.y + h + 24;
+        if (ny + h > 1350 - 16) ny = src.y - h - 24;
+        copy.y = ny >= 16 ? ny : src.y + 36;
+      }
       else { copy.cx += 36; copy.cy += 36; }
       addEl(copy);
       showToast("Copy hoiche ✓");
       return;
     }
     if (target === "headline") {
-      if (Number(slide.template) === 3) {
-        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: headlineGeom(3, stl).x + (stl.headlineX || 0), y: 815 + (stl.headlineY || 0) + 36, size: stl.headlineSize || 84, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: headlineGeom(3, stl).maxW });
-      } else {
-        const L = measureCover(slide);
-        addEl({ id: newElId(), kind: "text", text: slide.headline || "", x: 54 + (stl.headlineX || 0) + 36, y: L.topY + 36, size: L.size, color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase, fontFamily: stl.fontFamily || "Anton", maxW: headlineGeom(Number(slide.template), stl).maxW });
-      }
+      // The copy must NEVER land interleaved with the original: the old +36px
+      // offset is smaller than one line step, so the copy's lines painted into
+      // the original's line gaps (the "lines overlapping" bug). Place the copy
+      // a FULL block height away — below the original if it fits on canvas,
+      // else above it, else centred — so the two blocks can never overlap.
+      const isT3 = Number(slide.template) === 3;
+      const L = isT3 ? null : measureCover(slide);
+      const el = {
+        id: newElId(), kind: "text", text: slide.headline || "",
+        x: isT3 ? headlineGeom(3, stl).x + (stl.headlineX || 0) : 54 + (stl.headlineX || 0),
+        y: 0,
+        size: isT3 ? (stl.headlineSize || 84) : L.size,
+        color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase,
+        fontFamily: stl.fontFamily || "Anton",
+        maxW: headlineGeom(Number(slide.template), stl).maxW,
+      };
+      const origTop = isT3 ? 815 + (stl.headlineY || 0) : L.topY;
+      const copyH = measureFreeText(el).h;
+      const blockH = Math.max(isT3 ? copyH : L.blockH, copyH);
+      const GAP = 40, EDGE = 16, CH = 1350;
+      let y = origTop + blockH + GAP;
+      if (y + copyH > CH - EDGE) y = origTop - copyH - GAP;
+      if (y < EDGE) y = Math.max(EDGE, Math.round((CH - copyH) / 2));
+      el.y = y;
+      addEl(el);
       showToast("Headline copy hoiche ✓");
       return;
     }
