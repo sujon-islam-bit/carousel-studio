@@ -380,6 +380,7 @@ function EditorInner() {
     dragRef.current = {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
       size0: t === 1 || t === 2 ? measureCover(slide).size : st.headlineSize,
+      blockH0: t === 1 || t === 2 ? measureCover(slide).blockH : null,
       el0: hit.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === hit.slice(5)) } : null,
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -494,7 +495,12 @@ function EditorInner() {
       if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
       if (Object.keys(patch).length) setStyle(patch);
     } else if (d.el === "headline") {
-      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, 600)) });
+      // Covers anchor the block to the bottom with only (1350-1288)px of
+      // slack below it (20px with the swipe chip off) — the renderer
+      // clamps headlineY to the same limit, and saving beyond it would
+      // just create a dead drag zone and a "lost" element.
+      const maxDy = d.blockH0 != null ? (s0.swipeShow ? 62 : 20) : 600;
+      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, maxDy)) });
     } else if (d.el === "handle") {
       setStyle({ handleOffset: Math.round(clamp((s0.handleOffset || 0) + dy, -200, 200)) });
     } else if (d.el === "inset") {
@@ -1518,7 +1524,6 @@ function EditorInner() {
                     {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
                     {sel === "handle" && (<>
                       <button onClick={() => setStyle({ handleOffset: 0 })}>Reset position</button>
-                      <button onClick={() => setStyle({ handleShow: !st.handleShow })}>{st.handleShow ? "Hide" : "Show"}</button>
                     </>)}
                     {sel === "inset" && (<>
                       <button onClick={() => setStyle({ insetCX: null, insetCY: null })}>Reset position</button>
