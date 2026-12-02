@@ -1519,7 +1519,6 @@ function EditorInner() {
                     {sel === "photo" && (<>
                       <button onClick={() => setStyle({ imgX: 50, imgY: 50 })}>Reset position</button>
                       <button onClick={() => openQuickUpload("main")}>Upload</button>
-                      {slide.image && <button onClick={() => update({ image: "", mediaType: "image" })}>Clear</button>}
                     </>)}
                     {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
                     {sel === "handle" && (<>
@@ -1819,6 +1818,9 @@ function EditorInner() {
                   <br />tap kore gallery theke nao — mp4 / webm / mov o cholbe
                   <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image: d, mediaType: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
                 </label>
+                {slide.image && (
+                  <button className="btn danger" style={{ width: "100%", marginTop: 8 }} onClick={() => update({ image: "", mediaType: "image" })}>Remove photo</button>
+                )}
               </div>
             )}
             {slide.mediaType === "video" && slide.image && (<>
