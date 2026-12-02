@@ -35,3 +35,16 @@ android {
 dependencies {
     implementation 'androidx.activity:activity:1.9.3'
 }
+
+// androidx.activity's graph mixes kotlin-stdlib 1.8.22 with the old
+// kotlin-stdlib-jdk8 1.6.21 artifact, whose classes now live inside
+// kotlin-stdlib itself -> checkReleaseDuplicateClasses fails. Forcing the
+// 1.8.22 jdk7/jdk8 shims (empty jars pointing at stdlib) fixes it.
+configurations.all {
+    resolutionStrategy {
+        force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22',
+              'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22',
+              'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22',
+              'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22'
+    }
+}
