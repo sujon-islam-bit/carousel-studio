@@ -98,7 +98,7 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
   <input id="fb6" type="file" accept="image/*">
   <label class="btn" for="fs6">🖼️ Photo card-er image select koro</label>
   <input id="fs6" type="file" accept="image/*">
-  <div class="hint">Photo card text-er niche auto boshe (text chhoto/boro hole nijei sore) • Text drag = upor/niche sorano • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
+  <div class="hint">Text chhoto korle photo card upore uthe auto adjust hobe; na hole card lock thakbe • Text drag = upor/niche sorano • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
 </div>
 
 <canvas id="c" width="1080" height="1350"></canvas>
@@ -649,8 +649,8 @@ She sent it back that same night, and pulled out the savings agreement all four 
       ctx.restore();
     }
 
-    // photo card: text jekhane shesh, tar niche auto boshe (text chhoto hole card upore uthe jay)
-    C6.y=clamp(Math.round(lastY+55),280,H-C6.h-24);
+    // photo card: sudhu text CHHOTO hole card upore uthe adjust hoy; na hole home position-e lock thake (neeche name na)
+    C6.y=clamp(Math.round(lastY+62),280,650);
     ctx.save();
     rr(ctx,C6.x,C6.y,C6.w,C6.h,30);ctx.clip();
     if(S.card6.img){
