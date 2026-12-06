@@ -6,7 +6,7 @@
 <title>Slide Templates</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito+Sans:wght@400;600&family=Lora:ital@1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Lora:ital@1&family=Nunito+Sans:wght@400;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#fff;--fg:#111;--mut:#666;--card:#f2f2f4;--line:#d8d8de;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e10;--fg:#f3f3f5;--mut:#9a9aa3;--card:#1a1a1e;--line:#2c2c33}}
@@ -27,6 +27,7 @@ input[type=file]{display:none}
 .col{display:flex;align-items:center;gap:10px}
 input[type=color]{width:46px;height:34px;border:0;background:none;padding:0}
 input[type=text],textarea{flex:1;width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px;font-family:inherit}
+select{flex:1;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px;font-family:inherit}
 textarea{resize:vertical}
 label.l{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
 input[type=range]{width:100%}
@@ -94,9 +95,9 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
 <canvas id="c" width="1080" height="1350"></canvas>
 
 <div class="row m2" style="display:none">
-  <label class="l" style="margin-top:0">Title</label>
+  <label class="l" style="margin-top:0">Title (*word* = brand colour)</label>
   <input id="ttl" type="text" value="1. YT-DLP">
-  <label class="l">Text (khali line = paragraph gap)</label>
+  <label class="l">Text (khali line = paragraph gap • *word* = brand colour)</label>
   <textarea id="bdy" rows="6">Downloads any video from YouTube, X, TikTok, Instagram — anywhere.
 
 YouTube Premium charges $14 a month to do less than this. This one is 100% free.</textarea>
@@ -106,9 +107,9 @@ YouTube Premium charges $14 a month to do less than this. This one is 100% free.
 </div>
 
 <div class="row m3" style="display:none">
-  <label class="l" style="margin-top:0">Title</label>
+  <label class="l" style="margin-top:0">Title (*word* = brand colour)</label>
   <input id="ttl3" type="text" value="4. WHISPER">
-  <label class="l">Text (khali line = paragraph gap)</label>
+  <label class="l">Text (khali line = paragraph gap • *word* = brand colour)</label>
   <textarea id="bdy3" rows="4">Converts the audio from a video into text with timestamps, allowing Claude to edit by words.</textarea>
   <label class="l bgctl">Background dark korar poriman</label>
   <input id="dark3" class="bgctl" type="range" min="0" max="85" value="20">
@@ -116,9 +117,9 @@ YouTube Premium charges $14 a month to do less than this. This one is 100% free.
 </div>
 
 <div class="row m4" style="display:none">
-  <label class="l" style="margin-top:0">Title</label>
+  <label class="l" style="margin-top:0">Title (*word* = brand colour)</label>
   <input id="ttl4" type="text" value="1. OFFLOAD HEAVY APPS">
-  <label class="l">Text (khali line = paragraph gap)</label>
+  <label class="l">Text (khali line = paragraph gap • *word* = brand colour)</label>
   <textarea id="bdy4" rows="8">Settings > General> iPhone storage > tap
 your biggest apps, Instagram,
 TikTok, Facebook> offload app.
@@ -152,8 +153,8 @@ comes back clean.</textarea>
   <label class="chk"><input type="checkbox" id="c2bh"> Character-er pichone nao (cutout lagbe)</label>
 </div>
 <div class="row m5" style="display:none">
-  <label class="l" style="margin-top:0">Headline</label>
-  <textarea id="hl5" rows="5">APPLE TURNED ITS AI ON WITHOUT ASKING YOU. THE OFF SWITCH ISN'T WHERE YOU'D LOOK IT'S HIDING INSIDE SCREEN TIME. 5 STEPS TO KILL IT</textarea>
+  <label class="l" style="margin-top:0">Headline (*word* = brand colour)</label>
+  <textarea id="hl5" rows="5">APPLE TURNED ITS AI ON WITHOUT ASKING YOU. THE OFF SWITCH ISN'T WHERE YOU'D LOOK IT'S HIDING INSIDE SCREEN TIME. *5 STEPS* TO KILL IT</textarea>
   <label class="l">Headline size (canvas-e headline-er corner handle drag koreo bodlano jay)</label>
   <input id="hsz5" type="range" min="40" max="260" value="100">
   <label class="l">Brand text (shesh-e blue dot auto boshbe)</label>
@@ -166,6 +167,13 @@ comes back clean.</textarea>
   <div class="col"><span style="font-size:13px;color:var(--mut)">Colour</span>
     <input id="col" type="color" value="#4D8DFF">
     <input id="hex" type="text" value="#4D8DFF" maxlength="7"></div>
+  <div class="col" style="margin-top:10px"><span style="font-size:13px;color:var(--mut)">Headline font</span>
+    <select id="font">
+      <option value="bebas">Bebas Neue</option>
+      <option value="anton">Anton</option>
+      <option value="oswald">Oswald</option>
+      <option value="archivo">Archivo Black</option>
+    </select></div>
 </div>
 
 <h2>Final image</h2>
@@ -189,6 +197,13 @@ comes back clean.</textarea>
   var mode=1,shotFit=false,shotFit3=false;
   var CARD={x:56,y:212,w:954,h:447,r:34};
   var BEB='"Bebas Neue",Impact,"Arial Narrow",sans-serif';
+  var FONTS={
+    bebas:'"Bebas Neue",Impact,"Arial Narrow",sans-serif',
+    anton:'Anton,Impact,"Arial Narrow",sans-serif',
+    oswald:'Oswald,Impact,"Arial Narrow",sans-serif',
+    archivo:'"Archivo Black",Impact,sans-serif'
+  };
+  var FAMNAME={bebas:'"Bebas Neue"',anton:'Anton',oswald:'Oswald',archivo:'"Archivo Black"'};
   var NUN='"Nunito Sans","Avenir Next",Avenir,"Segoe UI",Arial,sans-serif';
 
   function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -307,6 +322,41 @@ comes back clean.</textarea>
     });
     return res;
   }
+  // *word* marker: vitore-r word brand colour-e draw hoy
+  function richLines(c,text,maxw){
+    var res=[];
+    text.split('\n').forEach(function(p){
+      if(!p.trim()){res.push(null);return}
+      var toks=[];
+      p.split('*').forEach(function(seg,i){
+        var acc=(i%2===1);
+        seg.split(/\s+/).forEach(function(w){if(w)toks.push({w:w,acc:acc})});
+      });
+      var sp=c.measureText(' ').width,cur=[],curW=0;
+      toks.forEach(function(t){
+        var tw=c.measureText(t.w).width,add=cur.length?tw+sp:tw;
+        if(cur.length&&curW+add>maxw){res.push(cur);cur=[t];curW=tw}else{cur.push(t);curW+=add}
+      });
+      if(cur.length)res.push(cur);
+    });
+    return res;
+  }
+  function richWidth(c,line){
+    var sp=c.measureText(' ').width,w=0;
+    line.forEach(function(t,i){w+=c.measureText(t.w).width+(i?sp:0)});
+    return w;
+  }
+  function drawRich(c,line,x,y,center,base,accent){
+    var sp=c.measureText(' ').width;
+    var cx=center?x-richWidth(c,line)/2:x;
+    var keep=c.textAlign;c.textAlign='left';
+    line.forEach(function(t){
+      c.fillStyle=t.acc?accent:base;
+      c.fillText(t.w,cx,y);
+      cx+=c.measureText(t.w).width+sp;
+    });
+    c.textAlign=keep;c.fillStyle=base;
+  }
   function draw2(){
     var color=$('col').value;
     paintBg('bg','dark',150,420,1000,1150);
@@ -333,25 +383,27 @@ comes back clean.</textarea>
     var title=$('ttl').value.toUpperCase();
     var ts=138;
     ctx.font=ts+'px '+BEB;
-    var tw=ctx.measureText(title).width;
-    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB}
+    var tline=title.indexOf('*')>=0?richLines(ctx,title,1e9)[0]:null;
+    var tw=tline?richWidth(ctx,tline):ctx.measureText(title).width;
+    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB;tline=tline?richLines(ctx,title,1e9)[0]:null}
     ctx.textBaseline='alphabetic';
-    ctx.fillStyle=color;ctx.fillText(title,66,814);
+    if(tline)drawRich(ctx,tline,66,814,false,'#fff',color);
+    else{ctx.fillStyle=color;ctx.fillText(title,66,814)}
 
     // body
     var fs=48,lh=53,maxw=968;
     ctx.font='400 '+fs+'px '+NUN;
     ctx.fillStyle='#fff';
-    var ls=wrapText(ctx,$('bdy').value,maxw);
+    var ls=richLines(ctx,$('bdy').value,maxw);
     var y=904;
-    ls.forEach(function(l){ if(l)ctx.fillText(l,56,y); y+=lh; });
+    ls.forEach(function(l){ if(l)drawRich(ctx,l,56,y,false,'#fff',color); y+=lh; });
   }
 
   // ---------- Template 3 ----------
   function layout3(){
     var fs=52,lh=54;
     ctx.font='400 '+fs+'px '+NUN;
-    var ls=wrapText(ctx,$('bdy3').value,962);
+    var ls=richLines(ctx,$('bdy3').value,962);
     var base0=457,last=base0+Math.max(0,ls.length-1)*lh;
     var top=Math.round(last+20),bottom=1077;
     var h=Math.max(260,bottom-top);
@@ -382,15 +434,17 @@ comes back clean.</textarea>
     var title=$('ttl3').value.toUpperCase();
     var ts=120;
     ctx.font=ts+'px '+BEB;
-    var tw=ctx.measureText(title).width;
-    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB}
+    var tline=title.indexOf('*')>=0?richLines(ctx,title,1e9)[0]:null;
+    var tw=tline?richWidth(ctx,tline):ctx.measureText(title).width;
+    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB;tline=tline?richLines(ctx,title,1e9)[0]:null}
     ctx.textBaseline='alphabetic';
-    ctx.fillStyle=color;ctx.fillText(title,59,371);
+    if(tline)drawRich(ctx,tline,59,371,false,'#fff',color);
+    else{ctx.fillStyle=color;ctx.fillText(title,59,371)}
 
     ctx.font='400 '+L.fs+'px '+NUN;
     ctx.fillStyle='#fff';
     var y=L.base0;
-    L.ls.forEach(function(l){ if(l)ctx.fillText(l,59,y); y+=L.lh; });
+    L.ls.forEach(function(l){ if(l)drawRich(ctx,l,59,y,false,'#fff',color); y+=L.lh; });
   }
 
   // ---------- Template 4 ----------
@@ -401,20 +455,22 @@ comes back clean.</textarea>
     var title=$('ttl4').value.toUpperCase();
     var ts=120;
     ctx.font=ts+'px '+BEB;
-    var tw=ctx.measureText(title).width;
-    if(tw>980){ts=Math.floor(ts*980/tw);ctx.font=ts+'px '+BEB}
+    var tline=title.indexOf('*')>=0?richLines(ctx,title,1e9)[0]:null;
+    var tw=tline?richWidth(ctx,tline):ctx.measureText(title).width;
+    if(tw>980){ts=Math.floor(ts*980/tw);ctx.font=ts+'px '+BEB;tline=tline?richLines(ctx,title,1e9)[0]:null}
     ctx.font='400 '+fs+'px '+NUN;
-    var ls=wrapText(ctx,$('bdy4').value,940);
+    var ls=richLines(ctx,$('bdy4').value,940);
     while(ls.length&&!ls[ls.length-1])ls.pop();
     var cap=Math.round(ts*0.7),gap=88;
     var total=cap+gap+Math.max(0,ls.length-1)*lh;
     var tb=Math.round(H/2-total/2)+cap;
     ctx.textBaseline='alphabetic';
-    ctx.font=ts+'px '+BEB;ctx.fillStyle=color;ctx.textAlign='center';
-    ctx.fillText(title,W/2,tb);ctx.textAlign='start';
+    ctx.font=ts+'px '+BEB;
+    if(tline)drawRich(ctx,tline,W/2,tb,true,'#fff',color);
+    else{ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(title,W/2,tb);ctx.textAlign='start'}
     ctx.font='400 '+fs+'px '+NUN;ctx.fillStyle='#fff';
     var y=tb+gap;
-    ls.forEach(function(l){ if(l)ctx.fillText(l,90,y); y+=lh; });
+    ls.forEach(function(l){ if(l)drawRich(ctx,l,90,y,false,'#fff',color); y+=lh; });
   }
 
   // ---------- Template 5 ----------
@@ -464,23 +520,24 @@ comes back clean.</textarea>
     var size=84,ls;
     for(size=84;size>=52;size-=2){
       ctx.font=size+'px '+BEB;
-      ls=wrapText(ctx,txt,930);
+      ls=richLines(ctx,txt,930);
       if(ls.length<=4)break;
     }
     size=clamp(Math.round(size*T5S.scale),26,190);
     ctx.font=size+'px '+BEB;
-    ls=wrapText(ctx,txt,930);
+    ls=richLines(ctx,txt,930);
     while(ls.length&&!ls[ls.length-1])ls.pop();
+    if(!ls.length)ls=[null];
     var lh=Math.round(85*size/84);
     var swOn=$('swon').checked;
     var lastBase=swOn?1259:1290;
     var firstBase=lastBase-(ls.length-1)*lh;
     ctx.textBaseline='alphabetic';ctx.textAlign='center';
-    ctx.fillStyle='#fff';ctx.font=size+'px '+BEB;
-    ls.forEach(function(l,i){ctx.fillText(l,W/2,firstBase+i*lh)});
+    ctx.font=size+'px '+BEB;
+    ls.forEach(function(l,i){ if(l)drawRich(ctx,l,W/2,firstBase+i*lh,true,'#fff',color) });
 
     // headline select box + drag handle (screen-only, export-e ashe na)
-    var mw=0;ls.forEach(function(l){mw=Math.max(mw,ctx.measureText(l).width)});
+    var mw=0;ls.forEach(function(l){ if(l)mw=Math.max(mw,richWidth(ctx,l)) });
     T5BOX={x:W/2-mw/2-16,y:firstBase-size*0.82-12,w:mw+32,hx:W/2+mw/2+16,hy:lastBase+size*0.30+12};
     if(SHOWH){
       ctx.save();
@@ -691,6 +748,13 @@ comes back clean.</textarea>
   $('t4').addEventListener('click',function(){setMode(4)});
   $('t5').addEventListener('click',function(){setMode(5)});
 
+  $('font').addEventListener('change',function(){
+    BEB=FONTS[this.value]||FONTS.bebas;
+    all();
+    if(document.fonts&&document.fonts.load){
+      document.fonts.load('80px '+(FAMNAME[this.value]||'Anton')).then(function(){all()});
+    }
+  });
   $('col').addEventListener('input',function(){$('hex').value=this.value.toUpperCase();draw();snapSoon()});
   $('hex').addEventListener('input',function(){
     if(/^#[0-9a-fA-F]{6}$/.test(this.value)){$('col').value=this.value;draw();snapSoon()}
