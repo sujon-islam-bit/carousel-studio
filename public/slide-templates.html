@@ -624,16 +624,16 @@ She sent it back that same night, and pulled out the savings agreement all four 
     if(dk>0){ctx.fillStyle='rgba(0,0,0,'+dk+')';ctx.fillRect(0,0,W,H)}
 
     // story text
-    var fs=Math.round(53*T6S.scale),lh=Math.round(fs*1.26);
+    var fs=Math.round(46*T6S.scale),lh=Math.round(fs*1.3);
     ctx.font='700 '+fs+'px Poppins,"Nunito Sans",sans-serif';
     ctx.textBaseline='alphabetic';ctx.textAlign='start';
-    var ls=richLines(ctx,$('tx6').value,880);
+    var ls=richLines(ctx,$('tx6').value,900);
     var y=110+fs,firstY=y,mw=0,lastY=y;
     ls.forEach(function(l){
-      if(l){drawRich(ctx,l,110,y,false,'#ffffff',color);mw=Math.max(mw,richWidth(ctx,l));lastY=y;y+=lh}
+      if(l){drawRich(ctx,l,100,y,false,'#ffffff',color);mw=Math.max(mw,richWidth(ctx,l));lastY=y;y+=lh}
       else y+=Math.round(lh*0.6);
     });
-    T6BOX={x:110-14,y:firstY-fs-10,w:mw+28,hx:110+mw+14,hy:lastY+16};
+    T6BOX={x:100-14,y:firstY-fs-10,w:mw+28,hx:100+mw+14,hy:lastY+16};
     if(SHOWH){
       ctx.save();
       ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.setLineDash([12,9]);
