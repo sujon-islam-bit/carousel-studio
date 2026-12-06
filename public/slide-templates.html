@@ -98,7 +98,7 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
   <input id="fb6" type="file" accept="image/*">
   <label class="btn" for="fs6">🖼️ Photo card-er image select koro</label>
   <input id="fs6" type="file" accept="image/*">
-  <div class="hint">Card drag = sorano • pinch = card boro/chhoto • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
+  <div class="hint">Photo card fixed thakbe (nore na) • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
 </div>
 
 <canvas id="c" width="1080" height="1350"></canvas>
@@ -649,7 +649,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       ctx.restore();
     }
 
-    // photo card (replace kora jay, drag/pinch-e sore/resize hoy)
+    // photo card (replace kora jay, position fixed/locked)
     ctx.save();
     rr(ctx,C6.x,C6.y,C6.w,C6.h,30);ctx.clip();
     if(S.card6.img){
@@ -680,7 +680,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       var r6=cv.getBoundingClientRect(),k6=W/r6.width;
       var x6=(e.clientX-r6.left)*k6,y6=(e.clientY-r6.top)*k6;
       if(T6BOX&&Math.hypot(x6-T6BOX.hx,y6-T6BOX.hy)<=36)return 't6size';
-      if(x6>=C6.x&&x6<=C6.x+C6.w&&y6>=C6.y&&y6<=C6.y+C6.h)return 'card6';
+      if(x6>=C6.x&&x6<=C6.x+C6.w&&y6>=C6.y&&y6<=C6.y+C6.h)return null;
       return 'bg6';
     }
     if(mode===5){
@@ -745,20 +745,6 @@ She sent it back that same night, and pulled out the savings agreement all four 
       ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
       draw();return;
     }
-    if(tgt==='card6'){
-      var pv6=ptrs[e.pointerId];
-      ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
-      var pp6=pts(),kq6=kk();
-      if(pp6.length===1){
-        C6.x=clamp(C6.x+(e.clientX-pv6.x)*kq6,-C6.w+140,W-140);
-        C6.y=clamp(C6.y+(e.clientY-pv6.y)*kq6,0,H-140);
-      }else if(pp6.length>=2){
-        var dd6=Math.hypot(pp6[0].x-pp6[1].x,pp6[0].y-pp6[1].y);
-        if(lastDist>0){var f6=dd6/lastDist;C6.w=clamp(C6.w*f6,280,1060);C6.h=clamp(C6.h*f6,180,1100)}
-        lastDist=dd6;
-      }
-      draw();return;
-    }
     var st=S[tgt];if(!st.img)return;
     var prev=ptrs[e.pointerId];
     ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -787,7 +773,6 @@ She sent it back that same night, and pulled out the savings agreement all four 
   cv.addEventListener('wheel',function(e){
     var t=pickTarget(e);if(!t)return;
     if(t==='c1'||t==='c2'){var cw=t==='c1'?C1:C2;e.preventDefault();cw.r=clamp(cw.r*(e.deltaY<0?1.06:1/1.06),60,420);syncCircleUI();draw();snapSoon();return}
-    if(t==='card6'){e.preventDefault();var fw=e.deltaY<0?1.06:1/1.06;C6.w=clamp(C6.w*fw,280,1060);C6.h=clamp(C6.h*fw,180,1100);draw();snapSoon();return}
     var st=S[t];
     if(!st.img)return;e.preventDefault();
     st.z=clamp(st.z*(e.deltaY<0?1.08:1/1.08),1,6);draw();snapSoon();
