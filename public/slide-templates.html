@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slide Templates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#666;--card:#f2f2f4;--line:#d8d8de;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e10;--fg:#f3f3f5;--mut:#9a9aa3;--card:#1a1a1e;--line:#2c2c33}}
+:root[data-theme="dark"]{--bg:#0e0e10;--fg:#f3f3f5;--mut:#9a9aa3;--card:#1a1a1e;--line:#2c2c33}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:520px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 10px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:10px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer}
+.tab.on{background:#4D8DFF;border-color:#4D8DFF;color:#fff}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:#4D8DFF;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:8px}
+.btn.alt{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+input[type=file]{display:none}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0}
+.col{display:flex;align-items:center;gap:10px}
+input[type=color]{width:46px;height:34px;border:0;background:none;padding:0}
+input[type=text],textarea{flex:1;width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px;font-family:inherit}
+textarea{resize:vertical}
+label.l{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+input[type=range]{width:100%}
+#c{width:100%;height:auto;border-radius:12px;display:block;border:1px solid var(--line);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.hint{font-size:13px;color:var(--mut);margin:8px 0;text-align:center}
+#out{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
+h2{font-size:15px;margin:18px 0 0;text-align:center}
+</style>
+</head>
+<body>
+<h1>Slide Templates</h1>
+<div class="row" id="gbg" style="margin-top:0">
+  <div style="font-weight:600;font-size:14px">🔒 Locked Background (Template 2, 3, 4)</div>
+  <div id="gbgmsg" class="hint" style="text-align:left">Ekhono kono background save kora nei. Upload korle shob template-e lock hoye jabe.</div>
+  <label id="gup" class="btn" for="fg" style="margin-bottom:0">🌌 Background upload kore save koro</label>
+  <input id="fg" type="file" accept="image/*">
+  <button id="gclr" class="btn alt" style="display:none;margin:8px 0 0">🗑 Locked background remove koro</button>
+</div>
+
+<div class="tabs">
+  <button class="tab on" id="t1">Template 1</button>
+  <button class="tab" id="t2">Template 2</button>
+  <button class="tab" id="t3">Template 3</button>
+  <button class="tab" id="t4">Template 4</button>
+</div>
+
+<div class="m1">
+  <label class="btn" for="fa">📷 Photo select koro</label>
+  <input id="fa" type="file" accept="image/*">
+  <div class="hint">☝️ drag = photo sorano &nbsp;•&nbsp; ✌️ pinch = zoom</div>
+</div>
+
+<div class="m2" style="display:none">
+  <label class="btn bgctl" for="fb">🌌 Background image select koro</label>
+  <input id="fb" type="file" accept="image/*">
+  <label class="btn" for="fs">📸 Screenshot (upper card) select koro</label>
+  <input id="fs" type="file" accept="image/*">
+  <div class="hint" id="hint2">Card-er <b>bhetore</b> drag/pinch = screenshot adjust &nbsp;•&nbsp; Card-er <b>baire</b> drag/pinch = background adjust</div>
+</div>
+
+<div class="m3" style="display:none">
+  <label class="btn bgctl" for="fb3">🌌 Background image select koro</label>
+  <input id="fb3" type="file" accept="image/*">
+  <label class="btn" for="fs3">📸 Screenshot (neeche-r card) select koro</label>
+  <input id="fs3" type="file" accept="image/*">
+  <div class="hint" id="hint3">Card-er <b>bhetore</b> drag/pinch = screenshot adjust &nbsp;•&nbsp; Card-er <b>baire</b> drag/pinch = background adjust</div>
+</div>
+
+<div class="m4" style="display:none">
+  <label class="btn bgctl" for="fb4">🌌 Background image select koro</label>
+  <input id="fb4" type="file" accept="image/*">
+  <div class="hint" id="hint4">Drag/pinch = background adjust</div>
+</div>
+
+<canvas id="c" width="1080" height="1350"></canvas>
+
+<div class="row m2" style="display:none">
+  <label class="l" style="margin-top:0">Title</label>
+  <input id="ttl" type="text" value="1. YT-DLP">
+  <label class="l">Text (khali line = paragraph gap)</label>
+  <textarea id="bdy" rows="6">Downloads any video from YouTube, X, TikTok, Instagram — anywhere.
+
+YouTube Premium charges $14 a month to do less than this. This one is 100% free.</textarea>
+  <label class="l bgctl">Background dark korar poriman</label>
+  <input id="dark" class="bgctl" type="range" min="0" max="85" value="20">
+  <button id="fit" class="btn alt" style="margin:10px 0 0">Screenshot: Fill (crop) ↔ Fit (pura dekhao)</button>
+</div>
+
+<div class="row m3" style="display:none">
+  <label class="l" style="margin-top:0">Title</label>
+  <input id="ttl3" type="text" value="4. WHISPER">
+  <label class="l">Text (khali line = paragraph gap)</label>
+  <textarea id="bdy3" rows="4">Converts the audio from a video into text with timestamps, allowing Claude to edit by words.</textarea>
+  <label class="l bgctl">Background dark korar poriman</label>
+  <input id="dark3" class="bgctl" type="range" min="0" max="85" value="20">
+  <button id="fit3" class="btn alt" style="margin:10px 0 0">Screenshot: Fill (crop) ↔ Fit (pura dekhao)</button>
+</div>
+
+<div class="row m4" style="display:none">
+  <label class="l" style="margin-top:0">Title</label>
+  <input id="ttl4" type="text" value="1. OFFLOAD HEAVY APPS">
+  <label class="l">Text (khali line = paragraph gap)</label>
+  <textarea id="bdy4" rows="8">Settings > General> iPhone storage > tap
+your biggest apps, Instagram,
+TikTok, Facebook> offload app.
+
+Social apps hoard gigabytes of hidden
+cache. This deletes the junk but keeps
+your login and data, reinstall after, and it
+comes back clean.</textarea>
+  <label class="l bgctl">Background dark korar poriman</label>
+  <input id="dark4" class="bgctl" type="range" min="0" max="85" value="20">
+</div>
+
+<div class="row">
+  <div class="col"><span style="font-size:13px;color:var(--mut)">Colour</span>
+    <input id="col" type="color" value="#4D8DFF">
+    <input id="hex" type="text" value="#4D8DFF" maxlength="7"></div>
+</div>
+
+<h2>Final image</h2>
+<button id="dl" class="btn" style="margin-top:10px">⬇️ Download PNG</button>
+<div id="dlmsg" class="hint">Na hole image-er upor <b>long-press</b> → <b>Download image</b></div>
+<img id="out" alt="Final image">
+
+<script>
+(function(){
+  var W=1080,H=1350,PH=900;
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+  var out=document.getElementById('out');
+  function $(id){return document.getElementById(id)}
+  function mk(){return {img:null,z:1,ox:0,oy:0}}
+  var S={a:mk(),bg:mk(),shot:mk(),bg3:mk(),shot3:mk(),bg4:mk()};
+  var G={img:null},LS='slideTplLockedBg';
+  var mode=1,shotFit=false,shotFit3=false;
+  var CARD={x:56,y:212,w:954,h:447,r:34};
+  var BEB='"Bebas Neue",Impact,"Arial Narrow",sans-serif';
+  var NUN='"Nunito Sans","Avenir Next",Avenir,"Segoe UI",Arial,sans-serif';
+
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+  function place(st,x,y,w,h,fit){
+    var k=fit?Math.min(w/st.img.width,h/st.img.height):Math.max(w/st.img.width,h/st.img.height);
+    var s=k*st.z,dw=st.img.width*s,dh=st.img.height*s;
+    var mx=Math.max(0,(dw-w)/2),my=Math.max(0,(dh-h)/2);
+    st.ox=clamp(st.ox,-mx,mx);st.oy=clamp(st.oy,-my,my);
+    return {dx:x+w/2+st.ox-dw/2,dy:y+h/2+st.oy-dh/2,dw:dw,dh:dh};
+  }
+  function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+  function paintBg(key,darkId,ax,ay,bx,by){
+    ctx.fillStyle='#02040a';ctx.fillRect(0,0,W,H);
+    if(G.img){ctx.drawImage(G.img,0,0,W,H);return}
+    if(S[key].img){
+      var g=place(S[key],0,0,W,H,false);
+      ctx.drawImage(S[key].img,g.dx,g.dy,g.dw,g.dh);
+    }else{
+      var r1=ctx.createRadialGradient(ax,ay,0,ax,ay,700);
+      r1.addColorStop(0,'rgba(40,70,140,.45)');r1.addColorStop(1,'rgba(40,70,140,0)');
+      ctx.fillStyle=r1;ctx.fillRect(0,0,W,H);
+      var r2=ctx.createRadialGradient(bx,by,0,bx,by,600);
+      r2.addColorStop(0,'rgba(30,55,120,.38)');r2.addColorStop(1,'rgba(30,55,120,0)');
+      ctx.fillStyle=r2;ctx.fillRect(0,0,W,H);
+    }
+    var d=$(darkId).value/100;
+    if(d>0){ctx.fillStyle='rgba(0,0,0,'+d+')';ctx.fillRect(0,0,W,H)}
+  }
+
+  // ---------- Template 1 ----------
+  var lines=[
+    [["YOU WON’T",1],["SEE THIS",0]],
+    [["PAGE AGAIN.",0],["FOLLOW",1]],
+    [["BEFORE",1],["IT DISAPPEARS",0]],
+    [["FROM YOUR FEED",1]]
+  ];
+  var grainC=null;
+  function grain(){
+    if(grainC)return grainC;
+    var g=document.createElement('canvas');g.width=W;g.height=H;
+    var x=g.getContext('2d');
+    for(var i=0;i<W*H/7;i++){
+      var r=Math.random();
+      x.fillStyle=r<.5?'rgba(255,255,255,'+(Math.random()*.22)+')':'rgba(0,0,0,'+(Math.random()*.25)+')';
+      x.fillRect(Math.random()*W,Math.random()*H,1+Math.random()*2,1+Math.random()*2);
+    }
+    grainC=g;return g;
+  }
+  var textC=null,textColor='';
+  function buildText(){
+    var color=$('col').value;
+    if(textC&&textColor===color)return textC;
+    var size=140;
+    var m=document.createElement('canvas').getContext('2d');
+    m.font=size+'px '+BEB;
+    function lw(l){var t=0;l.forEach(function(p,i){t+=m.measureText(p[0]).width+(i?m.measureText(' ').width:0)});return t}
+    var maxw=Math.max.apply(null,lines.map(lw));
+    size=Math.floor(size*(W*0.87)/maxw);
+    var y0=895,step=Math.round(size*0.84);
+    function layer(onlyColor){
+      var c=document.createElement('canvas');c.width=W;c.height=H;
+      var t=c.getContext('2d');
+      t.font=size+'px '+BEB;t.textBaseline='middle';
+      lines.forEach(function(l,li){
+        var total=0,sp=t.measureText(' ').width;
+        l.forEach(function(p,i){total+=t.measureText(p[0]).width+(i?sp:0)});
+        var x=(W-total)/2;
+        l.forEach(function(p,i){
+          if(i)x+=sp;
+          if(!onlyColor||p[1]){t.fillStyle=p[1]?color:'#fff';t.fillText(p[0],x,y0+li*step)}
+          x+=t.measureText(p[0]).width;
+        });
+      });
+      return c;
+    }
+    var all=layer(false),col=layer(true);
+    var cx=col.getContext('2d');
+    cx.globalCompositeOperation='source-atop';
+    cx.drawImage(grain(),0,0);
+    var f=document.createElement('canvas');f.width=W;f.height=H;
+    var fx=f.getContext('2d');
+    fx.drawImage(all,0,0);fx.drawImage(col,0,0);
+    textC=f;textColor=color;return f;
+  }
+  function draw1(){
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    var st=S.a;
+    if(st.img){
+      var g=place(st,0,0,W,PH,false);
+      ctx.save();ctx.beginPath();ctx.rect(0,0,W,PH);ctx.clip();
+      ctx.drawImage(st.img,g.dx,g.dy,g.dw,g.dh);
+      ctx.restore();
+    }else{
+      ctx.fillStyle='#1c2330';ctx.fillRect(0,0,W,PH);
+      ctx.fillStyle='#6b7690';ctx.font='56px '+BEB;ctx.textAlign='center';
+      ctx.fillText('PHOTO HERE',W/2,PH/2);ctx.textAlign='start';
+    }
+    var gr=ctx.createLinearGradient(0,PH-150,0,PH);
+    gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,1)');
+    ctx.fillStyle=gr;ctx.fillRect(0,PH-150,W,150);
+    ctx.drawImage(buildText(),0,0);
+  }
+
+  // ---------- Template 2 ----------
+  function wrapText(c,text,maxw){
+    var res=[];
+    text.split('\n').forEach(function(p){
+      if(!p.trim()){res.push('');return}
+      var words=p.trim().split(/\s+/),line='';
+      words.forEach(function(w){
+        var t=line?line+' '+w:w;
+        if(c.measureText(t).width>maxw&&line){res.push(line);line=w}else line=t;
+      });
+      res.push(line);
+    });
+    return res;
+  }
+  function draw2(){
+    var color=$('col').value;
+    paintBg('bg','dark',150,420,1000,1150);
+
+    // card
+    ctx.save();
+    rr(ctx,CARD.x,CARD.y,CARD.w,CARD.h,CARD.r);
+    ctx.fillStyle='#fff';ctx.fill();
+    ctx.clip();
+    if(S.shot.img){
+      var s=place(S.shot,CARD.x,CARD.y,CARD.w,CARD.h,shotFit);
+      ctx.drawImage(S.shot.img,s.dx,s.dy,s.dw,s.dh);
+    }else{
+      ctx.fillStyle='#b4b9c6';ctx.font='64px '+BEB;ctx.textAlign='center';
+      ctx.fillText('SCREENSHOT HERE',CARD.x+CARD.w/2,CARD.y+CARD.h/2+20);ctx.textAlign='start';
+    }
+    ctx.restore();
+    ctx.save();
+    rr(ctx,CARD.x+2,CARD.y+2,CARD.w-4,CARD.h-4,CARD.r-2);
+    ctx.lineWidth=4;ctx.strokeStyle=color;ctx.stroke();
+    ctx.restore();
+
+    // title
+    var title=$('ttl').value.toUpperCase();
+    var ts=138;
+    ctx.font=ts+'px '+BEB;
+    var tw=ctx.measureText(title).width;
+    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB}
+    ctx.textBaseline='alphabetic';
+    ctx.fillStyle=color;ctx.fillText(title,66,814);
+
+    // body
+    var fs=48,lh=53,maxw=968;
+    ctx.font='400 '+fs+'px '+NUN;
+    ctx.fillStyle='#fff';
+    var ls=wrapText(ctx,$('bdy').value,maxw);
+    var y=904;
+    ls.forEach(function(l){ if(l)ctx.fillText(l,56,y); y+=lh; });
+  }
+
+  // ---------- Template 3 ----------
+  function layout3(){
+    var fs=52,lh=54;
+    ctx.font='400 '+fs+'px '+NUN;
+    var ls=wrapText(ctx,$('bdy3').value,962);
+    var base0=457,last=base0+Math.max(0,ls.length-1)*lh;
+    var top=Math.round(last+20),bottom=1077;
+    var h=Math.max(260,bottom-top);
+    return {ls:ls,base0:base0,lh:lh,fs:fs,card:{x:56,y:top,w:968,h:h,r:34}};
+  }
+  function draw3(){
+    var color=$('col').value;
+    paintBg('bg3','dark3',120,260,980,900);
+
+    var L=layout3(),C=L.card;
+    ctx.save();
+    rr(ctx,C.x,C.y,C.w,C.h,C.r);
+    ctx.fillStyle='#15181c';ctx.fill();
+    ctx.clip();
+    if(S.shot3.img){
+      var s3=place(S.shot3,C.x,C.y,C.w,C.h,shotFit3);
+      ctx.drawImage(S.shot3.img,s3.dx,s3.dy,s3.dw,s3.dh);
+    }else{
+      ctx.fillStyle='#6b7080';ctx.font='64px '+BEB;ctx.textAlign='center';
+      ctx.fillText('SCREENSHOT HERE',C.x+C.w/2,C.y+C.h/2+20);ctx.textAlign='start';
+    }
+    ctx.restore();
+    ctx.save();
+    rr(ctx,C.x+2,C.y+2,C.w-4,C.h-4,C.r-2);
+    ctx.lineWidth=4;ctx.strokeStyle=color;ctx.stroke();
+    ctx.restore();
+
+    var title=$('ttl3').value.toUpperCase();
+    var ts=120;
+    ctx.font=ts+'px '+BEB;
+    var tw=ctx.measureText(title).width;
+    if(tw>968){ts=Math.floor(ts*968/tw);ctx.font=ts+'px '+BEB}
+    ctx.textBaseline='alphabetic';
+    ctx.fillStyle=color;ctx.fillText(title,59,371);
+
+    ctx.font='400 '+L.fs+'px '+NUN;
+    ctx.fillStyle='#fff';
+    var y=L.base0;
+    L.ls.forEach(function(l){ if(l)ctx.fillText(l,59,y); y+=L.lh; });
+  }
+
+  // ---------- Template 4 ----------
+  function draw4(){
+    var color=$('col').value;
+    paintBg('bg4','dark4',60,450,1080,1100);
+    var fs=52,lh=54;
+    var title=$('ttl4').value.toUpperCase();
+    var ts=120;
+    ctx.font=ts+'px '+BEB;
+    var tw=ctx.measureText(title).width;
+    if(tw>980){ts=Math.floor(ts*980/tw);ctx.font=ts+'px '+BEB}
+    ctx.font='400 '+fs+'px '+NUN;
+    var ls=wrapText(ctx,$('bdy4').value,940);
+    while(ls.length&&!ls[ls.length-1])ls.pop();
+    var cap=Math.round(ts*0.7),gap=88;
+    var total=cap+gap+Math.max(0,ls.length-1)*lh;
+    var tb=Math.round(H/2-total/2)+cap;
+    ctx.textBaseline='alphabetic';
+    ctx.font=ts+'px '+BEB;ctx.fillStyle=color;ctx.textAlign='center';
+    ctx.fillText(title,W/2,tb);ctx.textAlign='start';
+    ctx.font='400 '+fs+'px '+NUN;ctx.fillStyle='#fff';
+    var y=tb+gap;
+    ls.forEach(function(l){ if(l)ctx.fillText(l,90,y); y+=lh; });
+  }
+
+  function draw(){ if(mode===1)draw1();else if(mode===2)draw2();else if(mode===3)draw3();else draw4() }
+  var snapT=null;
+  function snap(){out.src=cv.toDataURL('image/png')}
+  function snapSoon(){clearTimeout(snapT);snapT=setTimeout(snap,250)}
+  function all(){draw();snap()}
+
+  // ---------- gestures ----------
+  var ptrs={},lastDist=0,lastMid=null,tgt=null;
+  function pts(){return Object.keys(ptrs).map(function(k){return ptrs[k]})}
+  function kk(){return W/cv.getBoundingClientRect().width}
+  function pickTarget(e){
+    if(mode===1)return 'a';
+    if(mode===4)return G.img?null:'bg4';
+    var r=cv.getBoundingClientRect(),k=W/r.width;
+    var x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+    var c=(mode===3)?layout3().card:CARD;
+    var inside=x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h;
+    if(inside)return mode===3?'shot3':'shot';
+    if(G.img)return null;
+    return mode===3?'bg3':'bg';
+  }
+  cv.addEventListener('pointerdown',function(e){
+    cv.setPointerCapture(e.pointerId);
+    if(!Object.keys(ptrs).length)tgt=pickTarget(e);
+    ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+    var p=pts();
+    if(p.length===2){lastDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);lastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}}
+  });
+  cv.addEventListener('pointermove',function(e){
+    if(!ptrs[e.pointerId]||!tgt)return;
+    var st=S[tgt];if(!st.img)return;
+    var prev=ptrs[e.pointerId];
+    ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+    var p=pts(),k=kk();
+    if(p.length===1){
+      st.ox+=(e.clientX-prev.x)*k;st.oy+=(e.clientY-prev.y)*k;
+    }else if(p.length>=2){
+      var d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+      var mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+      if(lastDist>0)st.z=clamp(st.z*d/lastDist,1,6);
+      if(lastMid){st.ox+=(mid.x-lastMid.x)*k;st.oy+=(mid.y-lastMid.y)*k}
+      lastDist=d;lastMid=mid;
+    }
+    draw();
+  });
+  function up(e){
+    if(!ptrs[e.pointerId])return;
+    delete ptrs[e.pointerId];
+    lastDist=0;lastMid=null;
+    var p=pts();
+    if(p.length===2){lastDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);lastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}}
+    if(p.length===0){tgt=null;snap()}
+  }
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',function(e){
+    var t=pickTarget(e);if(!t)return;var st=S[t];
+    if(!st.img)return;e.preventDefault();
+    st.z=clamp(st.z*(e.deltaY<0?1.08:1/1.08),1,6);draw();snapSoon();
+  },{passive:false});
+
+  // ---------- inputs ----------
+  function loader(id,key){
+    $(id).addEventListener('change',function(e){
+      var file=e.target.files&&e.target.files[0];if(!file)return;
+      var im=new Image();
+      im.onload=function(){S[key]={img:im,z:1,ox:0,oy:0};all()};
+      im.src=URL.createObjectURL(file);
+      e.target.value='';
+    });
+  }
+  loader('fa','a');loader('fb','bg');loader('fs','shot');loader('fb3','bg3');loader('fs3','shot3');loader('fb4','bg4');
+
+  function setMode(m){
+    mode=m;
+    $('t1').className='tab'+(m===1?' on':'');
+    $('t2').className='tab'+(m===2?' on':'');
+    $('t3').className='tab'+(m===3?' on':'');
+    $('t4').className='tab'+(m===4?' on':'');
+    Array.prototype.forEach.call(document.querySelectorAll('.m1'),function(el){el.style.display=m===1?'':'none'});
+    Array.prototype.forEach.call(document.querySelectorAll('.m2'),function(el){el.style.display=m===2?'':'none'});
+    Array.prototype.forEach.call(document.querySelectorAll('.m3'),function(el){el.style.display=m===3?'':'none'});
+    Array.prototype.forEach.call(document.querySelectorAll('.m4'),function(el){el.style.display=m===4?'':'none'});
+    all();
+  }
+  $('t1').addEventListener('click',function(){setMode(1)});
+  $('t2').addEventListener('click',function(){setMode(2)});
+  $('t3').addEventListener('click',function(){setMode(3)});
+  $('t4').addEventListener('click',function(){setMode(4)});
+
+  $('col').addEventListener('input',function(){$('hex').value=this.value.toUpperCase();draw();snapSoon()});
+  $('hex').addEventListener('input',function(){
+    if(/^#[0-9a-fA-F]{6}$/.test(this.value)){$('col').value=this.value;draw();snapSoon()}
+  });
+  ['ttl','bdy','dark','ttl3','bdy3','dark3','ttl4','bdy4','dark4'].forEach(function(id){$(id).addEventListener('input',function(){draw();snapSoon()})});
+  $('fit').addEventListener('click',function(){
+    shotFit=!shotFit;S.shot.z=1;S.shot.ox=0;S.shot.oy=0;
+    this.textContent='Screenshot: '+(shotFit?'Fit (pura dekhachche)':'Fill (crop hocche)')+' — tap kore bodlao';
+    all();
+  });
+
+  $('fit3').addEventListener('click',function(){
+    shotFit3=!shotFit3;S.shot3.z=1;S.shot3.ox=0;S.shot3.oy=0;
+    this.textContent='Screenshot: '+(shotFit3?'Fit (pura dekhachche)':'Fill (crop hocche)')+' — tap kore bodlao';
+    all();
+  });
+
+  $('dl').addEventListener('click',function(){
+    var msg=$('dlmsg');
+    cv.toBlob(function(blob){
+      if(!blob){msg.textContent='Image banano jay ni, abar chesta koro.';return}
+      claude.use('downloads').then(function(d){
+        if(!d){msg.textContent='Ei view-te download hocche na. Image-er upor long-press kore Download image dao.';return}
+        d.save({filename:['','follow-slide','tool-card','tool-card-2','text-slide'][mode]+'.png',data:blob}).then(function(){
+          msg.textContent='✅ Download hoyeche.';
+        },function(err){
+          var c=err&&err.code;
+          if(c==='declined')msg.textContent='Cancel kora hoyeche.';
+          else if(c==='host_unavailable'||c==='unavailable')msg.textContent='Ei app-e direct download hoy na. Image-er upor long-press kore Download image dao, ba Chrome-e link khule try koro.';
+          else msg.textContent='Download hoy ni. Image-er upor long-press kore save koro.';
+        });
+      },function(){msg.textContent='Image-er upor long-press kore Download image dao.'});
+    },'image/png');
+  });
+
+  // ---------- locked background ----------
+  function lockUI(){
+    var L=!!G.img;
+    Array.prototype.forEach.call(document.querySelectorAll('.bgctl'),function(el){el.style.display=L?'none':''});
+    $('gbgmsg').textContent=L?'🔒 Background locked. Template 2, 3, 4-e auto lagbe, template-er bhetor theke bodlano jabe na. (Template 1 photo-based, tai oita alada.)':'Ekhono kono background save kora nei. Upload korle shob template-e lock hoye jabe.';
+    $('gup').textContent=L?'🔁 Locked background replace koro':'🌌 Background upload kore save koro';
+    $('gclr').style.display=L?'':'none';
+    $('hint2').textContent=L?'Card-er bhetore drag/pinch = screenshot adjust':'Card-er bhetore drag/pinch = screenshot adjust • Card-er baire drag/pinch = background adjust';
+    $('hint3').textContent=$('hint2').textContent;
+    $('hint4').textContent=L?'Background locked ✅':'Drag/pinch = background adjust';
+  }
+  function setG(url){
+    var im=new Image();
+    im.onload=function(){G.img=im;lockUI();all()};
+    im.src=url;
+  }
+  try{var saved=localStorage.getItem(LS);if(saved)setG(saved)}catch(err){}
+  $('fg').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0];if(!f)return;
+    var im=new Image();
+    im.onload=function(){
+      var c=document.createElement('canvas');c.width=W;c.height=H;
+      var x=c.getContext('2d');
+      var sc=Math.max(W/im.width,H/im.height),dw=im.width*sc,dh=im.height*sc;
+      x.drawImage(im,(W-dw)/2,(H-dh)/2,dw,dh);
+      var url=c.toDataURL('image/jpeg',0.9);
+      var ok=true;
+      try{localStorage.setItem(LS,url)}catch(err){ok=false}
+      setG(url);
+      if(!ok)setTimeout(function(){$('gbgmsg').textContent='🔒 Locked, kintu browser-e save hoy ni. Ei session-e kaj korbe, page bondho korle abar upload korte hobe.'},400);
+    };
+    im.src=URL.createObjectURL(f);e.target.value='';
+  });
+  var armed=false;
+  $('gclr').addEventListener('click',function(){
+    var b=this;
+    if(!armed){armed=true;b.textContent='⚠️ Abar tap koro, pakka remove korbe?';setTimeout(function(){armed=false;b.textContent='🗑 Locked background remove koro'},4000);return}
+    armed=false;
+    try{localStorage.removeItem(LS)}catch(err){}
+    G.img=null;b.textContent='🗑 Locked background remove koro';lockUI();all();
+  });
+
+  draw();snap();
+  if(document.fonts&&document.fonts.load){
+    Promise.all([document.fonts.load('140px "Bebas Neue"'),document.fonts.load('48px "Nunito Sans"')]).then(function(){textC=null;all()},function(){});
+  }
+})();
+</script>
+</body>
+</html>

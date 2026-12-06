@@ -34,6 +34,9 @@ export default function Shell({ children }) {
               <span className="ico">{n.ico}</span> {n.label}
             </Link>
           ))}
+          <a href="/slide-templates.html">
+            <span className="ico">▨</span> Slide Templates
+          </a>
           <a href="#">
             <span className="ico">⚙</span> Settings
           </a>
@@ -51,6 +54,10 @@ export default function Shell({ children }) {
             {n.short}
           </Link>
         ))}
+        <a href="/slide-templates.html">
+          <span className="ico">▨</span>
+          Slides
+        </a>
       </nav>
     </>
   );
