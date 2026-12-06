@@ -480,17 +480,18 @@ comes back clean.</textarea>
     var msg=$('dlmsg');
     cv.toBlob(function(blob){
       if(!blob){msg.textContent='Image banano jay ni, abar chesta koro.';return}
-      claude.use('downloads').then(function(d){
-        if(!d){msg.textContent='Ei view-te download hocche na. Image-er upor long-press kore Download image dao.';return}
-        d.save({filename:['','follow-slide','tool-card','tool-card-2','text-slide'][mode]+'.png',data:blob}).then(function(){
-          msg.textContent='✅ Download hoyeche.';
-        },function(err){
-          var c=err&&err.code;
-          if(c==='declined')msg.textContent='Cancel kora hoyeche.';
-          else if(c==='host_unavailable'||c==='unavailable')msg.textContent='Ei app-e direct download hoy na. Image-er upor long-press kore Download image dao, ba Chrome-e link khule try koro.';
-          else msg.textContent='Download hoy ni. Image-er upor long-press kore save koro.';
-        });
-      },function(){msg.textContent='Image-er upor long-press kore Download image dao.'});
+      var name=['','follow-slide','tool-card','tool-card-2','text-slide'][mode]+'.png';
+      try{
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download=name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+        msg.textContent='✅ Download hoyeche. Na hole neeche-r image-er upor long-press kore Download image dao.';
+      }catch(err){
+        msg.textContent='Image-er upor long-press kore Download image dao.';
+      }
     },'image/png');
   });
 
