@@ -98,7 +98,7 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
   <input id="fb6" type="file" accept="image/*">
   <label class="btn" for="fs6">🖼️ Photo card-er image select koro</label>
   <input id="fs6" type="file" accept="image/*">
-  <div class="hint">Photo card fixed thakbe (nore na) • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
+  <div class="hint">Photo card fixed thakbe (nore na) • Text drag = upor/niche sorano • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
 </div>
 
 <canvas id="c" width="1080" height="1350"></canvas>
@@ -607,7 +607,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
 
   // ---------- Template 6 ----------
   var C6={x:92,y:650,w:896,h:546};
-  var T6S={scale:1},T6BOX=null;
+  var T6S={scale:1},T6BOX=null,T6P={x:0,y:0};
   function draw6(){
     var color=$('col').value;
     // background (replace kora jay)
@@ -628,12 +628,12 @@ She sent it back that same night, and pulled out the savings agreement all four 
     ctx.font='700 '+fs+'px Poppins,"Nunito Sans",sans-serif';
     ctx.textBaseline='alphabetic';ctx.textAlign='start';
     var ls=richLines(ctx,$('tx6').value,900);
-    var y=110+fs,firstY=y,mw=0,lastY=y;
+    var tx0=100+T6P.x,y=110+T6P.y+fs,firstY=y,mw=0,lastY=y;
     ls.forEach(function(l){
-      if(l){drawRich(ctx,l,100,y,false,'#ffffff',color);mw=Math.max(mw,richWidth(ctx,l));lastY=y;y+=lh}
+      if(l){drawRich(ctx,l,tx0,y,false,'#ffffff',color);mw=Math.max(mw,richWidth(ctx,l));lastY=y;y+=lh}
       else y+=Math.round(lh*0.6);
     });
-    T6BOX={x:100-14,y:firstY-fs-10,w:mw+28,hx:100+mw+14,hy:lastY+16};
+    T6BOX={x:tx0-14,y:firstY-fs-10,w:mw+28,hx:tx0+mw+14,hy:lastY+16};
     if(SHOWH){
       ctx.save();
       ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.setLineDash([12,9]);
@@ -680,6 +680,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       var r6=cv.getBoundingClientRect(),k6=W/r6.width;
       var x6=(e.clientX-r6.left)*k6,y6=(e.clientY-r6.top)*k6;
       if(T6BOX&&Math.hypot(x6-T6BOX.hx,y6-T6BOX.hy)<=36)return 't6size';
+      if(T6BOX&&x6>=T6BOX.x&&x6<=T6BOX.x+T6BOX.w&&y6>=T6BOX.y&&y6<=T6BOX.hy)return 't6move';
       if(x6>=C6.x&&x6<=C6.x+C6.w&&y6>=C6.y&&y6<=C6.y+C6.h)return null;
       return 'bg6';
     }
@@ -735,6 +736,14 @@ She sent it back that same night, and pulled out the savings agreement all four 
         if(lastDist>0)cc.r=clamp(cc.r*dd/lastDist,60,420);
         lastDist=dd;syncCircleUI();
       }
+      draw();return;
+    }
+    if(tgt==='t6move'){
+      var pv7=ptrs[e.pointerId];
+      ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+      var k7=kk();
+      T6P.x=clamp(T6P.x+(e.clientX-pv7.x)*k7,-70,70);
+      T6P.y=clamp(T6P.y+(e.clientY-pv7.y)*k7,-90,430);
       draw();return;
     }
     if(tgt==='t6size'&&HS){
