@@ -54,6 +54,8 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
   <button class="tab" id="t4">Template 4</button>
   <button class="tab" id="t5">Template 5</button>
   <button class="tab" id="t6">Template 6</button>
+  <button class="tab" id="t7">Template 7</button>
+  <button class="tab" id="t8">Template 8</button>
 </div>
 
 <div class="m1">
@@ -99,6 +101,18 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
   <label class="btn" for="fs6">🖼️ Photo card-er image select koro</label>
   <input id="fs6" type="file" accept="image/*">
   <div class="hint">Text chhoto korle photo card upore uthe auto adjust hobe; na hole card lock thakbe • Text drag = upor/niche sorano • Text-er corner handle drag = text size • Background drag/pinch = bg adjust</div>
+</div>
+
+<div class="m7" style="display:none">
+  <label class="btn" for="fp7">🖼️ Photo select koro</label>
+  <input id="fp7" type="file" accept="image/*">
+  <div class="hint">☝️ Photo-te drag/pinch = photo adjust &nbsp;•&nbsp; Headline drag = upor/neeche sorano (dark gradient text onujayi auto adjust hobe)</div>
+</div>
+
+<div class="m8" style="display:none">
+  <label class="btn" for="fi8">📊 Chart / screenshot select koro</label>
+  <input id="fi8" type="file" accept="image/*">
+  <div class="hint">☝️ Image-er upor drag/pinch = image adjust &nbsp;•&nbsp; Neeche-r dark panel text onujayi auto boro/chhoto hobe</div>
 </div>
 
 <canvas id="c" width="1080" height="1350"></canvas>
@@ -264,6 +278,53 @@ She sent it back that same night, and pulled out the savings agreement all four 
   <input id="bg6y" type="range" min="-100" max="100" value="0">
 </div>
 
+<div class="row m7" style="display:none">
+  <div class="sub">🖼️ Photo adjust (Template 7)</div>
+  <label class="l">Zoom</label>
+  <input id="p7z" type="range" min="100" max="300" value="100">
+  <label class="l">X — left ↔ right sorano</label>
+  <input id="p7x" type="range" min="-100" max="100" value="0">
+  <label class="l">Y — upor ↔ neeche sorano</label>
+  <input id="p7y" type="range" min="-100" max="100" value="0">
+</div>
+
+<div class="row m7" style="display:none">
+  <label class="l" style="margin-top:0">Headline</label>
+  <textarea id="hl7" rows="4">A major AI breakthrough was just announced, and it could change how every app on your phone works</textarea>
+  <label class="l">Headline size</label>
+  <input id="hsz7" type="range" min="40" max="260" value="100">
+  <label class="l">Dark gradient-er poriman</label>
+  <input id="dark7" type="range" min="0" max="100" value="100">
+  <label class="chk"><input type="checkbox" id="lab7on" checked> Category label dekhao</label>
+  <label class="l">Category label</label>
+  <input id="lab7" type="text" value="AI NEWS">
+  <div class="col" style="margin-top:6px"><span style="font-size:13px;color:var(--mut)">Label colour</span><input id="lab7c1" type="color" value="#ff5c8a"><span style="font-size:13px;color:var(--mut)">→</span><input id="lab7c2" type="color" value="#8a5cf6"></div>
+  <label class="chk"><input type="checkbox" id="logo7on" checked> Uporer logo/handle dekhao</label>
+  <label class="l">Logo / handle text</label>
+  <input id="logo7" type="text" value="@thealgorithm.ai">
+</div>
+
+<div class="row m8" style="display:none">
+  <div class="sub">📊 Image adjust (Template 8)</div>
+  <label class="l">Zoom</label>
+  <input id="i8z" type="range" min="100" max="300" value="100">
+  <label class="l">X — left ↔ right sorano</label>
+  <input id="i8x" type="range" min="-100" max="100" value="0">
+  <label class="l">Y — upor ↔ neeche sorano</label>
+  <input id="i8y" type="range" min="-100" max="100" value="0">
+  <button id="fit8" class="btn alt" style="margin:10px 0 0">Image: Fill (crop) ↔ Fit (pura dekhao)</button>
+</div>
+
+<div class="row m8" style="display:none">
+  <label class="l" style="margin-top:0">Neeche-r text</label>
+  <textarea id="tx8" rows="5">A new study found that only a small share of people pay for AI tools, even as usage keeps climbing month after month.</textarea>
+  <label class="l">Text size</label>
+  <input id="tsz8" type="range" min="50" max="220" value="100">
+  <label class="l">Dark panel-er poriman</label>
+  <input id="dark8" type="range" min="0" max="100" value="100">
+  <div class="col" style="margin-top:8px"><span style="font-size:13px;color:var(--mut)">Background colour</span><input id="bg8c" type="color" value="#f4f1ea"></div>
+</div>
+
 <div class="row">
   <div class="col"><span style="font-size:13px;color:var(--mut)">Colour</span>
     <input id="col" type="color" value="#4D8DFF">
@@ -289,13 +350,16 @@ She sent it back that same night, and pulled out the savings agreement all four 
   var out=document.getElementById('out');
   function $(id){return document.getElementById(id)}
   function mk(){return {img:null,z:1,ox:0,oy:0}}
-  var S={a:mk(),bg:mk(),shot:mk(),bg3:mk(),shot3:mk(),bg4:mk(),p5:mk(),bg6:mk(),card6:mk()};
+  var S={a:mk(),bg:mk(),shot:mk(),bg3:mk(),shot3:mk(),bg4:mk(),p5:mk(),bg6:mk(),card6:mk(),p7:mk(),img8:mk()};
   var CUT={img:null};
   var C1={on:true,img:null,x:520,y:310,r:200,fit:true,bg:'#000000',behind:false};
   var C2={on:false,img:null,x:830,y:330,r:130,fit:true,bg:'#000000',behind:false};
   var T5S={scale:1},T5BOX=null,SHOWH=true,HS=null;
   var G={img:null},LS='slideTplLockedBg';
-  var mode=1,shotFit=false,shotFit3=false;
+  var mode=1,shotFit=false,shotFit3=false,shotFit8=false;
+  var T7S={scale:1},T7P={y:0},T7BOX=null;
+  var T8S={scale:1};
+  var F8={x:56,y:90,w:968,h:800};
   var CARD={x:56,y:212,w:954,h:447,r:34};
   var BEB='"Bebas Neue",Impact,"Arial Narrow",sans-serif';
   var FONTS={
@@ -338,6 +402,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     if(key==='a')return {x:0,y:0,w:W,h:PH,fit:false};
     if(key==='shot')return {x:CARD.x,y:CARD.y,w:CARD.w,h:CARD.h,fit:shotFit};
     if(key==='shot3'){var c=layout3().card;return {x:c.x,y:c.y,w:c.w,h:c.h,fit:shotFit3}}
+    if(key==='img8')return {x:F8.x,y:F8.y,w:F8.w,h:F8.h,fit:shotFit8};
     return {x:0,y:0,w:W,h:H,fit:false};
   }
   // place()-er same math: ekhon drag korle kototuku sorano jabe (slack)
@@ -348,7 +413,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     var dw=st.img.width*k*st.z,dh=st.img.height*k*st.z;
     return {mx:Math.max(0,(dw-f.w)/2),my:Math.max(0,(dh-f.h)/2)};
   }
-  var ADJ={a:['az','ax','ay'],bg:['bgz','bgx','bgy'],shot:['shz','shx','shy'],bg3:['bg3z','bg3x','bg3y'],shot3:['sh3z','sh3x','sh3y'],bg4:['bg4z','bg4x','bg4y'],bg6:['bg6z','bg6x','bg6y']};
+  var ADJ={a:['az','ax','ay'],bg:['bgz','bgx','bgy'],shot:['shz','shx','shy'],bg3:['bg3z','bg3x','bg3y'],shot3:['sh3z','sh3x','sh3y'],bg4:['bg4z','bg4x','bg4y'],bg6:['bg6z','bg6x','bg6y'],p7:['p7z','p7x','p7y'],img8:['i8z','i8x','i8y']};
   // state -> sliders (drag/pinch/wheel call this so sliders follow the photo)
   function syncAdjUI(key){
     var ids=ADJ[key];if(!ids)return;
@@ -797,7 +862,136 @@ She sent it back that same night, and pulled out the savings agreement all four 
     ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.stroke();
   }
 
-  function draw(){ if(mode===1)draw1();else if(mode===2)draw2();else if(mode===3)draw3();else if(mode===4)draw4();else if(mode===5)draw5();else draw6() }
+  // ---------- Template 7 (full-bleed photo + auto dark gradient + label) ----------
+  var POP='"Poppins","Nunito Sans",sans-serif';
+  function layout7(){
+    var size=68,ls;
+    ctx.font='700 '+size+'px '+POP;
+    ls=wrapText(ctx,$('hl7').value,952);
+    while(ls.length>5&&size>40){size-=2;ctx.font='700 '+size+'px '+POP;ls=wrapText(ctx,$('hl7').value,952)}
+    size=clamp(Math.round(size*T7S.scale),24,200);
+    ctx.font='700 '+size+'px '+POP;
+    ls=wrapText(ctx,$('hl7').value,952);
+    while(ls.length&&!ls[ls.length-1].trim())ls.pop();
+    if(!ls.length)ls=[''];
+    var lh=Math.round(size*1.22);
+    var lastBase=1290+T7P.y;
+    return {ls:ls,size:size,lh:lh,firstBase:lastBase-(ls.length-1)*lh,lastBase:lastBase};
+  }
+  function draw7(){
+    ctx.fillStyle='#05060d';ctx.fillRect(0,0,W,H);
+    if(S.p7.img){
+      var g=place(S.p7,0,0,W,H,false);
+      ctx.drawImage(S.p7.img,g.dx,g.dy,g.dw,g.dh);
+    }else{
+      var pg=ctx.createLinearGradient(0,0,0,H);
+      pg.addColorStop(0,'#5a6c8c');pg.addColorStop(1,'#232c42');
+      ctx.fillStyle=pg;ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#aebbd6';ctx.font='80px '+BEB;ctx.textAlign='center';
+      ctx.fillText('PHOTO HERE',W/2,H/2-160);ctx.textAlign='start';
+    }
+    var L=layout7();
+    var labOn=$('lab7on').checked,labTxt=$('lab7').value.trim().toUpperCase();
+    // dark gradient: text block joto boro, gradient toto upor theke shuru — text shobshomoy dark zone-e thake
+    var blockTop=L.firstBase-L.size*0.85;
+    var labBase=0;
+    if(labOn&&labTxt){labBase=L.firstBase-L.size-46;blockTop=labBase-32}
+    var d=+$('dark7').value/100;
+    var gs=clamp(Math.round(blockTop-300),30,H-260);
+    var gr=ctx.createLinearGradient(0,gs,0,H);
+    gr.addColorStop(0,'rgba(0,0,0,0)');
+    gr.addColorStop(0.45,'rgba(0,0,0,'+(0.55*d).toFixed(3)+')');
+    gr.addColorStop(0.75,'rgba(0,0,0,'+(0.92*d).toFixed(3)+')');
+    gr.addColorStop(1,'rgba(0,0,0,'+d+')');
+    ctx.fillStyle=gr;ctx.fillRect(0,gs,W,H-gs);
+
+    ctx.textBaseline='alphabetic';ctx.textAlign='start';
+    // category label (gradient text)
+    if(labOn&&labTxt){
+      ctx.font='700 34px '+POP;
+      try{ctx.letterSpacing='9px'}catch(e){}
+      var lw=ctx.measureText(labTxt).width;
+      var lg=ctx.createLinearGradient(64,0,64+lw,0);
+      lg.addColorStop(0,$('lab7c1').value);lg.addColorStop(1,$('lab7c2').value);
+      ctx.fillStyle=lg;
+      ctx.fillText(labTxt,64,labBase);
+      try{ctx.letterSpacing='0px'}catch(e){}
+    }
+    // headline (sentence case, left aligned)
+    ctx.font='700 '+L.size+'px '+POP;
+    ctx.fillStyle='#fff';
+    var mw=0;
+    L.ls.forEach(function(l,i){ctx.fillText(l,64,L.firstBase+i*L.lh);mw=Math.max(mw,ctx.measureText(l).width)});
+    T7BOX={x:52,y:L.firstBase-L.size-12,w:mw+24,hy:L.lastBase+L.size*0.28};
+    if(SHOWH){
+      ctx.save();
+      ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.setLineDash([12,9]);
+      ctx.strokeRect(T7BOX.x,T7BOX.y,T7BOX.w,T7BOX.hy-T7BOX.y);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    // logo / handle (top-left)
+    if($('logo7on').checked){
+      var lt=$('logo7').value.trim();
+      if(lt){
+        ctx.font='700 30px '+POP;
+        ctx.fillStyle='#fff';
+        ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=8;ctx.shadowOffsetY=2;
+        ctx.fillText(lt,56,82);
+        ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      }
+    }
+    ctx.textAlign='start';
+  }
+
+  // ---------- Template 8 (light bg + chart image + auto dark panel) ----------
+  function layout8(){
+    var size=58,ls;
+    ctx.font='700 '+size+'px '+POP;
+    ls=wrapText(ctx,$('tx8').value,952);
+    while(ls.length>6&&size>30){size-=2;ctx.font='700 '+size+'px '+POP;ls=wrapText(ctx,$('tx8').value,952)}
+    size=clamp(Math.round(size*T8S.scale),22,170);
+    ctx.font='700 '+size+'px '+POP;
+    ls=wrapText(ctx,$('tx8').value,952);
+    while(ls.length&&!ls[ls.length-1].trim())ls.pop();
+    if(!ls.length)ls=[''];
+    var lh=Math.round(size*1.3);
+    var lastBase=H-64;
+    var firstBase=lastBase-(ls.length-1)*lh;
+    return {ls:ls,size:size,lh:lh,firstBase:firstBase,lastBase:lastBase,textTop:firstBase-size*0.85};
+  }
+  function draw8(){
+    ctx.fillStyle=$('bg8c').value;ctx.fillRect(0,0,W,H);
+    // chart / image (uporer area, margin shoho)
+    ctx.save();
+    rr(ctx,F8.x,F8.y,F8.w,F8.h,6);ctx.clip();
+    ctx.fillStyle='#ffffff';ctx.fillRect(F8.x,F8.y,F8.w,F8.h);
+    if(S.img8.img){
+      var s=place(S.img8,F8.x,F8.y,F8.w,F8.h,shotFit8);
+      ctx.drawImage(S.img8.img,s.dx,s.dy,s.dw,s.dh);
+    }else{
+      ctx.fillStyle='#9a958a';ctx.font='56px '+BEB;ctx.textAlign='center';
+      ctx.fillText('CHART / IMAGE HERE',F8.x+F8.w/2,F8.y+F8.h/2+18);ctx.textAlign='start';
+    }
+    ctx.restore();
+    // dark panel: text joto lomba, panel toto upore boro hoy
+    var L=layout8();
+    var d=+$('dark8').value/100;
+    var gs=clamp(Math.round(L.textTop-200),60,H-220);
+    var solidY=clamp(Math.round(L.textTop-20),gs+30,H);
+    var gr=ctx.createLinearGradient(0,gs,0,H);
+    gr.addColorStop(0,'rgba(12,12,14,0)');
+    gr.addColorStop(clamp((solidY-gs)/(H-gs),0.05,0.95),'rgba(12,12,14,'+d+')');
+    gr.addColorStop(1,'rgba(12,12,14,'+d+')');
+    ctx.fillStyle=gr;ctx.fillRect(0,gs,W,H-gs);
+    // body text
+    ctx.font='700 '+L.size+'px '+POP;
+    ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';ctx.textAlign='start';
+    L.ls.forEach(function(l,i){ctx.fillText(l,64,L.firstBase+i*L.lh)});
+    ctx.textAlign='start';
+  }
+
+  function draw(){ if(mode===1)draw1();else if(mode===2)draw2();else if(mode===3)draw3();else if(mode===4)draw4();else if(mode===5)draw5();else if(mode===6)draw6();else if(mode===7)draw7();else draw8() }
   var snapT=null;
   function snap(){var sh=SHOWH;SHOWH=false;draw();out.src=cv.toDataURL('image/png');SHOWH=sh;draw()}
   function snapSoon(){clearTimeout(snapT);snapT=setTimeout(snap,250)}
@@ -823,6 +1017,18 @@ She sent it back that same night, and pulled out the savings agreement all four 
       var cs=[['c2',C2],['c1',C1]];
       for(var i5=0;i5<cs.length;i5++){var c5=cs[i5][1];if(c5.on&&Math.hypot(x5-c5.x,y5-c5.y)<=c5.r+8)return cs[i5][0]}
       return 'p5';
+    }
+    if(mode===7){
+      var r7=cv.getBoundingClientRect(),k7=W/r7.width;
+      var x7=(e.clientX-r7.left)*k7,y7=(e.clientY-r7.top)*k7;
+      if(T7BOX&&x7>=T7BOX.x&&x7<=T7BOX.x+T7BOX.w&&y7>=T7BOX.y&&y7<=T7BOX.hy)return 't7move';
+      return 'p7';
+    }
+    if(mode===8){
+      var r8=cv.getBoundingClientRect(),k8=W/r8.width;
+      var x8=(e.clientX-r8.left)*k8,y8=(e.clientY-r8.top)*k8;
+      if(x8>=F8.x&&x8<=F8.x+F8.w&&y8>=F8.y&&y8<=F8.y+F8.h)return 'img8';
+      return null;
     }
     if(mode===1)return 'a';
     if(mode===4)return G.img?null:'bg4';
@@ -878,6 +1084,12 @@ She sent it back that same night, and pulled out the savings agreement all four 
       T6P.y=clamp(T6P.y+(e.clientY-pv7.y)*k7,-90,430);
       draw();return;
     }
+    if(tgt==='t7move'){
+      var pv9=ptrs[e.pointerId];
+      ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+      T7P.y=clamp(T7P.y+(e.clientY-pv9.y)*kk(),-420,220);
+      draw();return;
+    }
     if(tgt==='t6size'&&HS){
       var rc6=cv.getBoundingClientRect(),q6=W/rc6.width;
       var px6=(e.clientX-rc6.left)*q6,py6=(e.clientY-rc6.top)*q6;
@@ -922,7 +1134,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     var t=pickTarget(e);if(!t)return;
     if(t==='c1'||t==='c2'){var cw=t==='c1'?C1:C2;e.preventDefault();cw.r=clamp(cw.r*(e.deltaY<0?1.06:1/1.06),60,420);syncCircleUI();draw();snapSoon();return}
     var st=S[t];
-    if(!st.img)return;e.preventDefault();
+    if(!st||!st.img)return;e.preventDefault();
     st.z=clamp(st.z*(e.deltaY<0?1.08:1/1.08),1,6);draw();snapSoon();
     if(t==='p5')syncP5UI();else if(ADJ[t])syncAdjUI(t);
   },{passive:false});
@@ -937,7 +1149,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       e.target.value='';
     });
   }
-  loader('fa','a');loader('fb','bg');loader('fs','shot');loader('fb3','bg3');loader('fs3','shot3');loader('fb4','bg4');
+  loader('fa','a');loader('fb','bg');loader('fs','shot');loader('fb3','bg3');loader('fs3','shot3');loader('fb4','bg4');loader('fp7','p7');loader('fi8','img8');
 
   // ---------- Template 5 inputs (FileReader diye pora — sob WebView-e kaj kore) ----------
   function loadLocal(id,cb){
@@ -992,6 +1204,20 @@ She sent it back that same night, and pulled out the savings agreement all four 
   ['tx6','dark6'].forEach(function(id){$(id).addEventListener('input',function(){draw();snapSoon()})});
   $('tsz6').addEventListener('input',function(){T6S.scale=+this.value/100;draw();snapSoon()});
 
+  // ---------- Template 7 inputs ----------
+  ['hl7','dark7','lab7','lab7on','lab7c1','lab7c2','logo7','logo7on'].forEach(function(id){$(id).addEventListener('input',function(){draw();snapSoon()});$(id).addEventListener('change',function(){draw();snapSoon()})});
+  $('hsz7').addEventListener('input',function(){T7S.scale=+this.value/100;draw();snapSoon()});
+
+  // ---------- Template 8 inputs ----------
+  ['tx8','dark8','bg8c'].forEach(function(id){$(id).addEventListener('input',function(){draw();snapSoon()});$(id).addEventListener('change',function(){draw();snapSoon()})});
+  $('tsz8').addEventListener('input',function(){T8S.scale=+this.value/100;draw();snapSoon()});
+  $('fit8').addEventListener('click',function(){
+    shotFit8=!shotFit8;S.img8.z=1;S.img8.ox=0;S.img8.oy=0;
+    this.textContent='Image: '+(shotFit8?'Fit (pura dekhachche)':'Fill (crop hocche)')+' — tap kore bodlao';
+    syncAdjUI('img8');
+    all();
+  });
+
   function setMode(m){
     mode=m;
     $('t1').className='tab'+(m===1?' on':'');
@@ -1000,12 +1226,16 @@ She sent it back that same night, and pulled out the savings agreement all four 
     $('t4').className='tab'+(m===4?' on':'');
     $('t5').className='tab'+(m===5?' on':'');
     $('t6').className='tab'+(m===6?' on':'');
+    $('t7').className='tab'+(m===7?' on':'');
+    $('t8').className='tab'+(m===8?' on':'');
     Array.prototype.forEach.call(document.querySelectorAll('.m1'),function(el){el.style.display=m===1?'':'none'});
     Array.prototype.forEach.call(document.querySelectorAll('.m2'),function(el){el.style.display=m===2?'':'none'});
     Array.prototype.forEach.call(document.querySelectorAll('.m3'),function(el){el.style.display=m===3?'':'none'});
     Array.prototype.forEach.call(document.querySelectorAll('.m4'),function(el){el.style.display=m===4?'':'none'});
     Array.prototype.forEach.call(document.querySelectorAll('.m5'),function(el){el.style.display=m===5?'':'none'});
     Array.prototype.forEach.call(document.querySelectorAll('.m6'),function(el){el.style.display=m===6?'':'none'});
+    Array.prototype.forEach.call(document.querySelectorAll('.m7'),function(el){el.style.display=m===7?'':'none'});
+    Array.prototype.forEach.call(document.querySelectorAll('.m8'),function(el){el.style.display=m===8?'':'none'});
     syncAllAdj();
     all();
   }
@@ -1015,6 +1245,8 @@ She sent it back that same night, and pulled out the savings agreement all four 
   $('t4').addEventListener('click',function(){setMode(4)});
   $('t5').addEventListener('click',function(){setMode(5)});
   $('t6').addEventListener('click',function(){setMode(6)});
+  $('t7').addEventListener('click',function(){setMode(7)});
+  $('t8').addEventListener('click',function(){setMode(8)});
 
   $('font').addEventListener('change',function(){
     BEB=FONTS[this.value]||FONTS.bebas;
@@ -1050,7 +1282,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     cv.toBlob(function(blob){
       SHOWH=true;draw();
       if(!blob){msg.textContent='Image banano jay ni, abar chesta koro.';return}
-      var name=['','follow-slide','tool-card','tool-card-2','text-slide','cover-slide','story-slide'][mode]+'.png';
+      var name=['','follow-slide','tool-card','tool-card-2','text-slide','cover-slide','story-slide','news-slide','chart-slide'][mode]+'.png';
       try{
         var a=document.createElement('a');
         a.href=URL.createObjectURL(blob);
