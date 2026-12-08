@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -58,13 +58,33 @@ function DlThumb({ slide, accent, n, on, onClick, badge }) {
 function NumSlider({ label, min, max, step, value, onChange, display }) {
   const dec = (String(step).split(".")[1] || "").length;
   const clean = (v) => Number(Math.min(max, Math.max(min, v)).toFixed(dec));
+  // The number box keeps a LOCAL draft while it is focused: it used to be
+  // fully controlled and clamped on EVERY keystroke, so typing a
+  // multi-digit value into any field with min > 0 was impossible (type
+  // "41" into Body size, min 28: "4" clamped to 28, then "1" made "281"
+  // → clamped to 60). The draft commits (clamped) on blur / Enter.
+  const [draft, setDraft] = useState(null);
+  const commit = () => {
+    if (draft === null) return;
+    const v = parseFloat(draft);
+    setDraft(null);
+    if (!Number.isNaN(v)) onChange(clean(v));
+  };
   return (
     <div className="srow">
       <label>{label}</label>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={(e) => onChange(clean(Number(e.target.value)))} />
-      <input className="numin" type="number" min={min} max={max} step={step} value={value}
-        onChange={(e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) onChange(clean(v)); }} />
+      <input className="numin" type="number" min={min} max={max} step={step}
+        value={draft !== null ? draft : value}
+        onFocus={(e) => { setDraft(String(value)); e.target.select(); }}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const v = parseFloat(e.target.value);
+          if (!Number.isNaN(v) && v >= min && v <= max) onChange(clean(v));
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       {display !== undefined && <span className="val">{display}</span>}
     </div>
   );
@@ -245,7 +265,7 @@ function EditorInner() {
       if (el === "handle") return { x: 48, y: L.headerTop - 8, w: 640, h: 122 };
       if (el === "headline") {
         const hg9 = headlineGeom(9, st);
-        return { x: hg9.x + (st.headlineX || 0) - 18, y: L.capTop - 22, w: hg9.maxW + 36, h: L.blockH + 34 };
+        return { x: hg9.x + headlineXClamp(9, st) - 18, y: L.capTop - 22, w: hg9.maxW + 36, h: L.blockH + 34 };
       }
       if (el === "photo") {
         const d = dimsRef.current;
@@ -268,11 +288,16 @@ function EditorInner() {
     if (el === "headline" && (t === 1 || t === 2)) {
       const L = measureCover(s);
       const hg = headlineGeom(t, st);
-      return { x: hg.x + (st.headlineX || 0) - 18, y: L.topY - 6, w: hg.maxW + 36, h: L.blockH + 18 };
+      return { x: hg.x + headlineXClamp(t, st) - 18, y: L.topY - 6, w: hg.maxW + 36, h: L.blockH + 18 };
     }
     if (el === "headline" && t === 3) {
+      // The box IS the painted block (measureNews shares the renderer's
+      // geometry incl. its on-canvas clamp) — the old fixed box (y=800+,
+      // h=380) drifted from the painted text and followed headlineY off
+      // the canvas, so a dragged-down headline could never be grabbed back.
       const hg = headlineGeom(3, st);
-      return { x: hg.x + (st.headlineX || 0) - 14, y: 800 + (st.headlineY || 0), w: hg.maxW + 28, h: 380 };
+      const m = measureNews(s);
+      return { x: hg.x + headlineXClamp(3, st) - 14, y: m.top - 15, w: hg.maxW + 28, h: m.blockH + 30 };
     }
     if (el === "headline" && t === 7) {
       // The hit-box IS the painted block (measureEndCard shares the
@@ -282,11 +307,15 @@ function EditorInner() {
       // sliver: the text could never be grabbed back.
       const hg = headlineGeom(7, st);
       const g = measureEndCard(s);
-      return { x: hg.x + (st.headlineX || 0) - 20, y: g.y - 6, w: hg.maxW + 40, h: g.total + 12 };
+      return { x: hg.x + headlineXClamp(7, st) - 20, y: g.y - 6, w: hg.maxW + 40, h: g.total + 12 };
     }
     if (el === "headline" && t === 8) {
+      // Measured box (measureTextOnly shares the renderer's clamped
+      // geometry) — the old fixed box (y=250+, h=700) was much taller
+      // than the painted title and followed headlineY off the top.
       const hg = headlineGeom(8, st);
-      return { x: hg.x + (st.headlineX || 0) - 10, y: 250 + (st.headlineY || 0), w: hg.maxW + 20, h: 700 };
+      const m = measureTextOnly(s);
+      return { x: hg.x + headlineXClamp(8, st) - 10, y: m.top - 33, w: hg.maxW + 20, h: m.titleH + 66 };
     }
     if (el === "watermark" && t === 10) {
       // Card Reel watermark (measured spot inside the card — render.js).
@@ -312,8 +341,13 @@ function EditorInner() {
       return "photo";
     }
     if (t === 9) {
-      if (inside(elBox("handle"))) return "handle";
+      // Headline BEFORE handle: the painter draws the brand header first
+      // and the headline over it, and the header's hit-box (y 336–458)
+      // overlaps the headline box whenever the headline is dragged up —
+      // with handle first, that whole band selected/dragged the header
+      // and the headline became ungrabbable at its top.
       if (inside(elBox("headline"))) return "headline";
+      if (inside(elBox("handle"))) return "handle";
       if (inside(elBox("photo"))) return "photo";
       return null;
     }
@@ -344,12 +378,95 @@ function EditorInner() {
     return { x: (e.clientX - rect.left) * (cdims.w / rect.width), y: (e.clientY - rect.top) * (cdims.h / rect.height) };
   }
 
-  // The headline's effective (auto-fitted) size for drag starts.
+  // The headline's effective (auto-fitted) size for drag starts. In Auto
+  // mode style.headlineSize is 0, so templates whose size comes from a
+  // fit must read their measured layout — starting a corner-resize from
+  // (0 || 100) made the text JUMP to the wrong size on the first move.
   function headSizeOf(s) {
     const t = Number(s?.template);
     if (t === 1 || t === 2) return measureCover(s).size;
+    if (t === 3) return measureNews(s).size;
+    if (t === 7) return measureEndCard(s).size;
+    if (t === 8) return measureTextOnly(s).size;
     if (t === 9) return measureReel(s).size;
     return styleOf(s).headlineSize;
+  }
+
+  // Absolute headlineX/headlineY bounds for a drag starting from the
+  // slide's current style: the block (and, on covers, the Handle Line
+  // glued above it) must stay fully on-canvas across the whole drag —
+  // the same bounds the renderers clamp to, so the editor and the export
+  // can never disagree and no drag can lose the block off an edge.
+  // baseY is the value the drag starts from: on templates whose renderer
+  // clamps the stored offset (7, 9) that's the clamped (painted) value,
+  // so a legacy out-of-range slide responds immediately instead of
+  // eating a dead zone before it moves.
+  function headBounds(s, st0) {
+    const t = Number(s.template);
+    const hg = headlineGeom(t, st0);
+    const b = { minX: -hg.x, maxX: 1080 - hg.x - hg.maxW, baseY: st0.headlineY || 0, minY: -600, maxY: 600 };
+    if (t === 1 || t === 2) {
+      const L = measureCover(s);
+      const capTop = L.topY + L.size * 0.28;
+      // Rise limit: the Handle Line (capTop − gap − ~40) pins at y=6 in
+      // the renderer — stop the rise where the glue would break and the
+      // line would start crossing the headline's first line.
+      const rise = Math.max(0, capTop - ((st0.handleGap ?? 54) + 46));
+      b.minY = (st0.headlineY || 0) - rise;
+      b.maxY = (st0.headlineY || 0) + ((st0.swipeShow ? 1288 : 1350) - (L.topY + L.blockH));
+    } else if (t === 3) {
+      const m = measureNews(s);
+      b.minY = (st0.headlineY || 0) - (m.top - 8);
+      b.maxY = (st0.headlineY || 0) + (1350 - 8 - (m.top + m.blockH));
+    } else if (t === 7) {
+      const g = measureEndCard(s);
+      b.minY = g.minY;
+      b.maxY = g.maxY;
+      b.baseY = clamp(st0.headlineY || 0, g.minY, g.maxY);
+    } else if (t === 8) {
+      const m = measureTextOnly(s);
+      b.minY = (st0.headlineY || 0) - (m.top - 8);
+      b.maxY = (st0.headlineY || 0) + (1350 - 8 - (m.top + m.titleH));
+    } else if (t === 9) {
+      b.minY = -120;
+      b.maxY = 700;
+      b.baseY = clamp(st0.headlineY || 0, -120, 700);
+    }
+    return b;
+  }
+
+  // "Upor-nich" slider bounds: exactly the range where the headline
+  // block stays fully on-canvas (the renderers' own clamps), so the
+  // slider can never park the block off an edge or over the SWIPE chip.
+  // Its old fixed ±260 overshot the covers' real downward slack (0 with
+  // the chip on) and Template 3's bottom — dead/lost positions again.
+  // (top − headlineY is invariant, so the bounds don't move as the
+  // slider itself changes headlineY.)
+  function uporNichBounds() {
+    if (!slide) return { min: -260, max: 260 };
+    const t = Number(slide.template);
+    const st0 = styleOf(slide);
+    const y0 = st0.headlineY || 0;
+    if (t === 1 || t === 2) {
+      const L = measureCover(slide);
+      const capTop = L.topY + L.size * 0.28;
+      const rise = Math.max(0, capTop - ((st0.handleGap ?? 54) + 46));
+      return {
+        min: Math.max(-600, Math.round(y0 - rise)),
+        max: Math.min(600, Math.round(y0 + ((st0.swipeShow ? 1288 : 1350) - (L.topY + L.blockH)))),
+      };
+    }
+    if (t === 3) {
+      const m = measureNews(slide);
+      return { min: Math.round(y0 - (m.top - 8)), max: Math.round(y0 + (1350 - 8 - (m.top + m.blockH))) };
+    }
+    if (t === 8) {
+      const m = measureTextOnly(slide);
+      return { min: Math.round(y0 - (m.top - 8)), max: Math.round(y0 + (1350 - 8 - (m.top + m.titleH))) };
+    }
+    if (t === 9) return { min: -120, max: 260 };
+    if (t === 6) return { min: -48, max: 260 };
+    return { min: -260, max: 260 };
   }
 
   function startDrag(e, mode) {
@@ -434,8 +551,7 @@ function EditorInner() {
     dragRef.current = {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
       size0: headSizeOf(slide),
-      blockH0: t === 1 || t === 2 ? measureCover(slide).blockH : null,
-      endG0: t === 7 ? measureEndCard(slide) : null,
+      headB: hit === "headline" ? headBounds(slide, st) : null,
       el0: hit.startsWith("free:") ? { ...(slide.elements || []).find((x) => x.id === hit.slice(5)) } : null,
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -534,7 +650,12 @@ function EditorInner() {
         setStyle({ imgZoom: Math.round(clamp((s0.imgZoom || 1) + dy / 400, 1, 2.5) * 100) / 100 });
       } else if (d.el === "card" && d.box0) {
         const nw = Math.max(60, pt.x - d.box0.x);
-        setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.3, 2) * 100) / 100 });
+        // Same range as the panel's "Card size" slider (0.6–1.05 — the
+        // range that keeps the card inside the layout). The drag used to
+        // allow 0.3–2: at ~1.5+ the Template 3 card covers the headline
+        // zone and, being hit-tested first, makes the headline
+        // unselectable; at 2 it spills past the canvas edges.
+        setStyle({ cardScale: Math.round(clamp(s0.cardScale * (nw / d.box0.w), 0.6, 1.05) * 100) / 100 });
       } else if (d.el === "watermark") {
         setStyle({ wmSize: Math.round(clamp((s0.wmSize || 47) + dy, 16, 320)) });
       } else if (d.el === "headline") {
@@ -544,12 +665,19 @@ function EditorInner() {
     }
     if (d.el?.startsWith("free:") && d.el0) {
       const id = d.el.slice(5);
+      // Keep at least 40px of the element's box on-canvas on every side:
+      // the old clamps (text x up to 1080 = its left edge AT the canvas
+      // edge) let a drag park the element fully off-canvas, where its
+      // hit-box is unreachable and it can never be grabbed back.
+      const b0 = d.box0;
       if (d.el0.kind === "text") {
         updateEl(id, {
-          x: Math.round(clamp(d.el0.x + dx, -200, 1080)),
-          y: Math.round(clamp(d.el0.y + dy, -80, cdims.h)),
+          x: Math.round(clamp(d.el0.x + dx, b0 ? -b0.w + 40 : -200, 1080 - 40)),
+          y: Math.round(clamp(d.el0.y + dy, b0 ? -b0.h + 40 : -80, cdims.h - 40)),
         });
       } else {
+        // Images: centre clamped to the canvas — at least half the box
+        // always stays visible, so it can never be lost. Unchanged.
         updateEl(id, {
           cx: Math.round(clamp(d.el0.cx + dx, 0, 1080)),
           cy: Math.round(clamp(d.el0.cy + dy, 0, cdims.h)),
@@ -575,22 +703,22 @@ function EditorInner() {
       if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
       if (Object.keys(patch).length) setStyle(patch);
     } else if (d.el === "headline") {
-      // Covers anchor the block to the bottom with only (1350-1288)px of
-      // slack below it (20px with the swipe chip off) — the renderer
-      // clamps headlineY to the same limit, and saving beyond it would
-      // just create a dead drag zone and a "lost" element.
-      // End Card: same principle with its own bounds (measureEndCard) —
-      // the block can be dragged anywhere on the canvas but never past
-      // its edges, so it can never get stuck off-canvas again.
-      const isEnd = Number(slide.template) === 7 && d.endG0;
-      const minDy = isEnd ? d.endG0.minY : -600;
-      const maxDy = isEnd ? d.endG0.maxY : d.blockH0 != null ? (s0.swipeShow ? 62 : 20) : 600;
-      // A legacy slide can carry a headlineY outside the End Card bounds
-      // (that's the stuck state being recovered): start the drag from the
-      // clamped value the renderer actually shows, not the raw stored
-      // one, or the first drag would have a dead zone before it responds.
-      const baseY = isEnd ? clamp(s0.headlineY || 0, minDy, maxDy) : (s0.headlineY || 0);
-      setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp(baseY + dy, minDy, maxDy)) });
+      // Bounds computed at drag start (headBounds): the block stays fully
+      // on-canvas horizontally and vertically on every template, matching
+      // the renderer's own clamps. The old ±500 X / ±600 Y clamps let a
+      // drag slide the block off the edges — text clipped at the canvas
+      // edge ("WANT" losing its W), the SWIPE chip covered on covers,
+      // and on Template 3 the block + hit-box ended up fully below the
+      // canvas, lost with no way to grab it back.
+      const b = d.headB;
+      if (b) {
+        setStyle({
+          headlineX: Math.round(clamp((s0.headlineX || 0) + dx, b.minX, b.maxX)),
+          headlineY: Math.round(clamp(b.baseY + dy, b.minY, b.maxY)),
+        });
+      } else {
+        setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, 600)) });
+      }
     } else if (d.el === "handle") {
       setStyle({ handleOffset: Math.round(clamp((s0.handleOffset || 0) + dy, -200, 200)) });
     } else if (d.el === "inset") {
@@ -780,8 +908,11 @@ function EditorInner() {
           return;
         }
       }
-      if ((tplParam >= 1 && tplParam <= 6) || tplParam === 9 || tplParam === 10) {
-        const s = blankSlide(tplParam);
+      if (tplParam >= 1 && tplParam <= 10) {
+        // ALL ten templates must be reachable from the Templates page's
+        // "Use koro" links — 7 and 8 used to be missing from this list,
+        // so their links silently opened the demo carousel instead.
+        const s = tplParam === 7 ? endCardSlide() : blankSlide(tplParam);
         if (tplParam === 1) {
           s.image = "/demo/demo-cover.jpg";
           s.headline = "ANTHROPIC JUST PUT A *SPEED LIMIT* ON ITS OWN AI";
@@ -802,6 +933,9 @@ function EditorInner() {
           s.headline = "THE LAST *24 HOURS* IN TECH";
           s.rows = ["NEURALINK GETS FDA NOD FOR *BRAIN IMPLANT* TRIAL", "CHINA BUILDS LED WALLS THAT *MOVE IN 3D*", "NOTHING LAUNCHES *AI EARBUDS* ON DEC 8"];
           s.rowImages = ["/demo/demo-news.jpg", "/demo/demo-cover.jpg", "/demo/demo-media.jpg"];
+        } else if (tplParam === 8) {
+          s.headline = "5 AI TOOLS YOU WILL *ACTUALLY* USE EVERY DAY";
+          s.bodyText = "Most AI tools are fun for one day and forgotten the next.\n\nThese five stayed in the daily workflow — writing, research, images, notes and automation.";
         } else if (tplParam === 9) {
           s.image = "/demo/demo-media.jpg";
           s.headline = "China is turning LED screens into *real moving 3D* displays";
@@ -983,21 +1117,30 @@ function EditorInner() {
       // the original's line gaps (the "lines overlapping" bug). Place the copy
       // a FULL block height away — below the original if it fits on canvas,
       // else above it, else centred — so the two blocks can never overlap.
-      const isT3 = Number(slide.template) === 3;
-      const isT9 = Number(slide.template) === 9;
-      const L = isT3 ? null : isT9 ? measureReel(slide) : measureCover(slide);
+      // Placement reads the SAME measured layout the painter uses, per
+      // template family (Template 7 used to read the COVER layout here,
+      // so End Card copies landed at cover-geometry positions).
+      const tN = Number(slide.template);
+      const isT3 = tN === 3;
+      const isT9 = tN === 9;
+      const isT7 = tN === 7;
+      const mNews = isT3 ? measureNews(slide) : null;
+      const mEnd = isT7 ? measureEndCard(slide) : null;
+      const L = isT3 || isT7 ? null : isT9 ? measureReel(slide) : measureCover(slide);
+      const fitSize = isT3 ? mNews.size : isT7 ? mEnd.size : L.size;
+      const origTop = isT3 ? mNews.top : isT7 ? mEnd.y : isT9 ? L.capTop - 16 : L.topY;
+      const origBlockH = isT3 ? mNews.blockH : isT7 ? mEnd.total : L.blockH;
       const el = {
         id: newElId(), kind: "text", text: slide.headline || "",
-        x: isT3 ? headlineGeom(3, stl).x + (stl.headlineX || 0) : headlineGeom(Number(slide.template), stl).x + (stl.headlineX || 0),
+        x: headlineGeom(tN, stl).x + headlineXClamp(tN, stl),
         y: 0,
-        size: isT3 ? (stl.headlineSize || 84) : L.size,
+        size: fitSize,
         color: stl.headlineColor || "#FFFFFF", opacity: 100, caps: !!stl.uppercase,
         fontFamily: stl.fontFamily || "Anton",
-        maxW: headlineGeom(Number(slide.template), stl).maxW,
+        maxW: headlineGeom(tN, stl).maxW,
       };
-      const origTop = isT3 ? 815 + (stl.headlineY || 0) : isT9 ? L.capTop - 16 : L.topY;
       const copyH = measureFreeText(el).h;
-      const blockH = Math.max(isT3 ? copyH : L.blockH, copyH);
+      const blockH = Math.max(origBlockH, copyH);
       const GAP = 40, EDGE = 16, CH = cdims.h;
       let y = origTop + blockH + GAP;
       if (y + copyH > CH - EDGE) y = origTop - copyH - GAP;
@@ -1046,7 +1189,7 @@ function EditorInner() {
     if (!slide) return;
     const stl = styleOf(slide);
     const y = Number(slide.template) === 3
-      ? 815 + (stl.headlineY || 0) + 300
+      ? measureNews(slide).top + measureNews(slide).blockH + 28
       : Number(slide.template) === 9
         ? measureReel(slide).mediaY + 900
         : measureCover(slide).topY + measureCover(slide).blockH + 28;
@@ -1590,6 +1733,7 @@ function EditorInner() {
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
   const selBox = sel ? elBox(sel) : null;
+  const yBounds = cat === "text" && needs.includes("headline") ? uporNichBounds() : { min: -260, max: 260 };
   // Cover shade pill position: the shade's painted top edge, shown while
   // the photo or headline is selected on a cover slide (Template 1/2).
   const shadeTop = isCover && (sel === "photo" || sel === "headline")
@@ -1718,8 +1862,8 @@ function EditorInner() {
                   left: `${(selBox.x / cdims.w) * 100}%`, top: `${(selBox.y / cdims.h) * 100}%`,
                   width: `${(selBox.w / cdims.w) * 100}%`, height: `${(selBox.h / cdims.h) * 100}%`,
                 }}>
-                  <span className="selname">{selName}</span>
-                  <span className="selbar" style={sel === "photo" ? { top: 6, left: 6 } : undefined}
+                  <span className="selname" style={selBox.y < cdims.h * 0.14 ? { top: "auto", bottom: -27 } : undefined}>{selName}</span>
+                  <span className="selbar" style={sel === "photo" ? { top: 6, left: 6 } : selBox.y < cdims.h * 0.14 ? { top: "auto", bottom: -64 } : undefined}
                     onPointerDown={(e) => e.stopPropagation()}>
                     <button onClick={() => duplicateSelection()}>Copy</button>
                     {sel === "headline" && st.subShow && !!(slide.subheadline || "").trim() && (
@@ -1924,7 +2068,7 @@ function EditorInner() {
                 onChange={(v) => setStyle({ lineHeight: v })} />
               <NumSlider label="Letter spacing" min={-2} max={20} step={0.5} value={st.letterSpacing}
                 onChange={(v) => setStyle({ letterSpacing: v })} display="px" />
-              <NumSlider label="Upor-nich" min={-260} max={260} step={4} value={st.headlineY}
+              <NumSlider label="Upor-nich" min={yBounds.min} max={yBounds.max} step={4} value={st.headlineY}
                 onChange={(v) => setStyle({ headlineY: v })} display="px" />
               <NumSlider label="Text shadow" min={0} max={100} step={1} value={st.shadowStrength}
                 onChange={(v) => setStyle({ shadowStrength: v })} display="%" />
