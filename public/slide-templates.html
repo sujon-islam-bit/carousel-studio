@@ -142,6 +142,15 @@ comes back clean.</textarea>
 </div>
 
 <div class="row m5" style="display:none">
+  <div class="sub">🖼️ Photo adjust (Template 5)</div>
+  <label class="l">Zoom</label>
+  <input id="p5z" type="range" min="100" max="300" value="100">
+  <label class="l">X — left ↔ right sorano</label>
+  <input id="p5x" type="range" min="-100" max="100" value="0">
+  <label class="l">Y — upor ↔ neeche sorano</label>
+  <input id="p5y" type="range" min="-100" max="100" value="0">
+</div>
+<div class="row m5" style="display:none">
   <div class="sub">⚪ Circle 1</div>
   <label class="chk"><input type="checkbox" id="c1on" checked> Dekhao</label>
   <label class="btn alt" for="c1f" style="margin-bottom:8px">🖼️ Circle-er image / logo select koro</label>
@@ -237,6 +246,20 @@ She sent it back that same night, and pulled out the savings agreement all four 
     return {dx:x+w/2+st.ox-dw/2,dy:y+h/2+st.oy-dh/2,dw:dw,dh:dh};
   }
   function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+  // Template 5 photo (S.p5, full-canvas cover-fit): current drag slack, same math as place()
+  function p5Margins(){
+    var st=S.p5;if(!st.img)return {mx:0,my:0};
+    var k=Math.max(W/st.img.width,H/st.img.height);
+    var dw=st.img.width*k*st.z,dh=st.img.height*k*st.z;
+    return {mx:Math.max(0,(dw-W)/2),my:Math.max(0,(dh-H)/2)};
+  }
+  // state -> Template 5 sliders (drag/pinch/wheel call this so sliders follow the photo)
+  function syncP5UI(){
+    var st=S.p5,m=p5Margins();
+    $('p5z').value=Math.round(st.z*100);
+    $('p5x').value=m.mx>0?Math.round(st.ox/m.mx*100):0;
+    $('p5y').value=m.my>0?Math.round(st.oy/m.my*100):0;
+  }
 
   function paintBg(key,darkId,ax,ay,bx,by){
     ctx.fillStyle='#02040a';ctx.fillRect(0,0,W,H);
@@ -760,6 +783,12 @@ She sent it back that same night, and pulled out the savings agreement all four 
     ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
     var p=pts(),k=kk();
     if(p.length===1){
+      // Template 5: photo-r aspect canvas-er kachakachi hole z=1-e drag slack ~0 thake —
+      // prothom drag-ei ektu zoom bariye dile sorano chokhe dekha jay
+      if(tgt==='p5'&&st.z<=1){
+        var pm=p5Margins();
+        if(pm.mx<1||pm.my<1)st.z=1.15;
+      }
       st.ox+=(e.clientX-prev.x)*k;st.oy+=(e.clientY-prev.y)*k;
     }else if(p.length>=2){
       var d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
@@ -769,6 +798,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       lastDist=d;lastMid=mid;
     }
     draw();
+    if(tgt==='p5')syncP5UI();
   });
   function up(e){
     if(!ptrs[e.pointerId])return;
@@ -786,6 +816,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     var st=S[t];
     if(!st.img)return;e.preventDefault();
     st.z=clamp(st.z*(e.deltaY<0?1.08:1/1.08),1,6);draw();snapSoon();
+    if(t==='p5')syncP5UI();
   },{passive:false});
 
   // ---------- inputs ----------
@@ -815,7 +846,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       e.target.value='';
     });
   }
-  loadLocal('fp5',function(im){S.p5={img:im,z:1,ox:0,oy:0};all()});
+  loadLocal('fp5',function(im){S.p5={img:im,z:1,ox:0,oy:0};syncP5UI();all()});
   loadLocal('fcut',function(im){CUT.img=im;ui5();all()});
   loadLocal('c1f',function(im){C1.img=im;all()});
   loadLocal('c2f',function(im){C2.img=im;all()});
@@ -832,6 +863,10 @@ She sent it back that same night, and pulled out the savings agreement all four 
   $('c1r').addEventListener('input',function(){C1.r=+this.value;draw();snapSoon()});
   $('c2r').addEventListener('input',function(){C2.r=+this.value;draw();snapSoon()});
   $('hsz5').addEventListener('input',function(){T5S.scale=+this.value/100;draw();snapSoon()});
+  // Template 5 photo sliders (sliders -> state; X/Y holo current drag slack-er %)
+  $('p5z').addEventListener('input',function(){S.p5.z=+this.value/100;draw();syncP5UI();snapSoon()});
+  $('p5x').addEventListener('input',function(){var m=p5Margins();S.p5.ox=(+this.value)/100*m.mx;draw();snapSoon()});
+  $('p5y').addEventListener('input',function(){var m=p5Margins();S.p5.oy=(+this.value)/100*m.my;draw();snapSoon()});
   [['c1fit',C1],['c2fit',C2]].forEach(function(a){
     $(a[0]).addEventListener('click',function(){a[1].fit=!a[1].fit;this.textContent=a[1].fit?'Fit (logo)':'Fill (photo)';all()});
   });
