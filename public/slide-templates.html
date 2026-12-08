@@ -112,7 +112,7 @@ h2{font-size:15px;margin:18px 0 0;text-align:center}
 <div class="m8" style="display:none">
   <label class="btn" for="fi8">📊 Chart / screenshot select koro</label>
   <input id="fi8" type="file" accept="image/*">
-  <div class="hint">☝️ Image-er upor drag/pinch = image adjust &nbsp;•&nbsp; Neeche-r dark panel text onujayi auto boro/chhoto hobe</div>
+  <div class="hint">☝️ Image puro screen jure (edge to edge) thakbe — drag/pinch = image adjust &nbsp;•&nbsp; Neeche-r dark gradient image-er upor-e fade hobe, text onujayi auto adjust hobe</div>
 </div>
 
 <canvas id="c" width="1080" height="1350"></canvas>
@@ -320,7 +320,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
   <textarea id="tx8" rows="5">A new study found that only a small share of people pay for AI tools, even as usage keeps climbing month after month.</textarea>
   <label class="l">Text size</label>
   <input id="tsz8" type="range" min="50" max="220" value="100">
-  <label class="l">Dark panel-er poriman</label>
+  <label class="l">Dark gradient-er poriman</label>
   <input id="dark8" type="range" min="0" max="100" value="100">
   <div class="col" style="margin-top:8px"><span style="font-size:13px;color:var(--mut)">Background colour</span><input id="bg8c" type="color" value="#f4f1ea"></div>
 </div>
@@ -359,7 +359,6 @@ She sent it back that same night, and pulled out the savings agreement all four 
   var mode=1,shotFit=false,shotFit3=false,shotFit8=false;
   var T7S={scale:1},T7P={y:0},T7BOX=null;
   var T8S={scale:1};
-  var F8={x:56,y:90,w:968,h:800};
   var CARD={x:56,y:212,w:954,h:447,r:34};
   var BEB='"Bebas Neue",Impact,"Arial Narrow",sans-serif';
   var FONTS={
@@ -402,7 +401,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     if(key==='a')return {x:0,y:0,w:W,h:PH,fit:false};
     if(key==='shot')return {x:CARD.x,y:CARD.y,w:CARD.w,h:CARD.h,fit:shotFit};
     if(key==='shot3'){var c=layout3().card;return {x:c.x,y:c.y,w:c.w,h:c.h,fit:shotFit3}}
-    if(key==='img8')return {x:F8.x,y:F8.y,w:F8.w,h:F8.h,fit:shotFit8};
+    if(key==='img8')return {x:0,y:0,w:W,h:H,fit:shotFit8};
     return {x:0,y:0,w:W,h:H,fit:false};
   }
   // place()-er same math: ekhon drag korle kototuku sorano jabe (slack)
@@ -944,7 +943,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
     ctx.textAlign='start';
   }
 
-  // ---------- Template 8 (light bg + chart image + auto dark panel) ----------
+  // ---------- Template 8 (full-bleed image + upor-e dark gradient overlay + text) ----------
   function layout8(){
     var size=58,ls;
     ctx.font='700 '+size+'px '+POP;
@@ -961,28 +960,26 @@ She sent it back that same night, and pulled out the savings agreement all four 
     return {ls:ls,size:size,lh:lh,firstBase:firstBase,lastBase:lastBase,textTop:firstBase-size*0.85};
   }
   function draw8(){
+    // background colour = image na thakle / Fit mode-e faka jaygay dekha jabe
     ctx.fillStyle=$('bg8c').value;ctx.fillRect(0,0,W,H);
-    // chart / image (uporer area, margin shoho)
-    ctx.save();
-    rr(ctx,F8.x,F8.y,F8.w,F8.h,6);ctx.clip();
-    ctx.fillStyle='#ffffff';ctx.fillRect(F8.x,F8.y,F8.w,F8.h);
+    // image puro canvas jure (edge to edge) — reference-e chart screenshot tai full frame
     if(S.img8.img){
-      var s=place(S.img8,F8.x,F8.y,F8.w,F8.h,shotFit8);
+      var s=place(S.img8,0,0,W,H,shotFit8);
       ctx.drawImage(S.img8.img,s.dx,s.dy,s.dw,s.dh);
     }else{
       ctx.fillStyle='#9a958a';ctx.font='56px '+BEB;ctx.textAlign='center';
-      ctx.fillText('CHART / IMAGE HERE',F8.x+F8.w/2,F8.y+F8.h/2+18);ctx.textAlign='start';
+      ctx.fillText('CHART / IMAGE HERE',W/2,H/2-160);ctx.textAlign='start';
     }
-    ctx.restore();
-    // dark panel: text joto lomba, panel toto upore boro hoy
+    // dark gradient overlay: image-er UPOR-e fade hoy — text joto lomba, gradient toto upor theke shuru
+    // (textTop - 220 theke fade, kintu kokhono frame-er 45%-er upore na)
     var L=layout8();
     var d=+$('dark8').value/100;
-    var gs=clamp(Math.round(L.textTop-200),60,H-220);
+    var gs=clamp(Math.round(L.textTop-220),Math.round(H*0.45),H-220);
     var solidY=clamp(Math.round(L.textTop-20),gs+30,H);
     var gr=ctx.createLinearGradient(0,gs,0,H);
-    gr.addColorStop(0,'rgba(12,12,14,0)');
-    gr.addColorStop(clamp((solidY-gs)/(H-gs),0.05,0.95),'rgba(12,12,14,'+d+')');
-    gr.addColorStop(1,'rgba(12,12,14,'+d+')');
+    gr.addColorStop(0,'rgba(0,0,0,0)');
+    gr.addColorStop(clamp((solidY-gs)/(H-gs),0.05,0.95),'rgba(0,0,0,'+d+')');
+    gr.addColorStop(1,'rgba(0,0,0,'+d+')');
     ctx.fillStyle=gr;ctx.fillRect(0,gs,W,H-gs);
     // body text
     ctx.font='700 '+L.size+'px '+POP;
@@ -1025,10 +1022,7 @@ She sent it back that same night, and pulled out the savings agreement all four 
       return 'p7';
     }
     if(mode===8){
-      var r8=cv.getBoundingClientRect(),k8=W/r8.width;
-      var x8=(e.clientX-r8.left)*k8,y8=(e.clientY-r8.top)*k8;
-      if(x8>=F8.x&&x8<=F8.x+F8.w&&y8>=F8.y&&y8<=F8.y+F8.h)return 'img8';
-      return null;
+      return 'img8';
     }
     if(mode===1)return 'a';
     if(mode===4)return G.img?null:'bg4';
