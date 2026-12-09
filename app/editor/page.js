@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard, measureDouble, measureDoubleCard, mediaDimsSync } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard, measureDouble, measureDoubleCard, measureEmpire, mediaDimsSync } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -353,12 +353,14 @@ function EditorInner() {
       // the photo box is that fixed rect and drags pan the media inside
       // it; only the headline box is free.
       if (el === "photo") {
+        if (st.preset === "empire") { const L = measureEmpire(s); return { ...L.photo }; }
         if (st.preset === "xcard") { const L = measureXCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0); return { ...L.media }; }
         if (st.preset === "double") { const L = measureDouble(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0, 0, 0); return { ...L.media1 }; }
         if (st.preset === "dcard") { const d2 = mediaDimsSync(s.image4, s.mediaType4); const L = measureDoubleCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0, d2.w, d2.h); return L.c1 ? { ...L.c1.media } : { x: 0, y: 0, w: 0, h: 0 }; }
         return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
       }
       if (el === "headline") {
+        if (st.preset === "empire") { const L = measureEmpire(s); return { x: L.head.x - 14, y: L.head.top - 15, w: 984 + 28, h: L.head.blockH + 30 }; }
         const m = measureTricks(s);
         return { x: m.hg.x + headlineXClamp(12, st) - 14, y: m.capTop - 15, w: m.hg.maxW + 28, h: m.blockH + 30 };
       }
@@ -442,7 +444,7 @@ function EditorInner() {
     if (t === 7 || t === 11) return measureEndCard(s).size;
     if (t === 8) return measureTextOnly(s).size;
     if (t === 9) return measureReel(s).size;
-    if (t === 12) return measureTricks(s).size;
+    if (t === 12) return styleOf(s).preset === "empire" ? measureEmpire(s).head.size : measureTricks(s).size;
     return styleOf(s).headlineSize;
   }
 
@@ -485,6 +487,11 @@ function EditorInner() {
       b.minY = -120;
       b.maxY = 700;
       b.baseY = clamp(st0.headlineY || 0, -120, 700);
+    } else if (t === 12 && st0.preset === "empire") {
+      const L = measureEmpire(s);
+      const topBase = L.head.top - (st0.headlineY || 0);
+      b.minY = (st0.headlineY || 0) - (topBase - 8);
+      b.maxY = (st0.headlineY || 0) + (canvasSize(12, st0).h - 8 - (topBase + L.head.blockH));
     } else if (t === 12) {
       // Free text (owner's spec): anywhere on-canvas, but the block
       // itself always stays fully inside so it can never be lost.
@@ -525,6 +532,11 @@ function EditorInner() {
       return { min: Math.round(y0 - (m.top - 8)), max: Math.round(y0 + (1350 - 8 - (m.top + m.titleH))) };
     }
     if (t === 9) return { min: -120, max: 260 };
+    if (t === 12 && st0.preset === "empire") {
+      const L = measureEmpire(slide);
+      const topBase = L.head.top - y0;
+      return { min: Math.round(y0 - (topBase - 8)), max: Math.round(y0 + (canvasSize(12, st0).h - 8 - (topBase + L.head.blockH))) };
+    }
     if (t === 12) {
       const m = measureTricks(slide);
       return { min: Math.round(y0 - (m.capTop - 8)), max: Math.round(y0 + (canvasSize(12, st0).h - 8 - (m.capTop + m.blockH))) };
@@ -2586,6 +2598,7 @@ function EditorInner() {
                   <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit", cardHeader: false })}>X Card</button>
                   <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
                   <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard", mediaFit: "fit", cardHeader: false, cardHeader2: false })}>Double Card</button>
+                  <button className={st.preset === "empire" ? "on" : ""} onClick={() => setStyle({ preset: "empire", headlineSize: 90, mediaFit: "crop" })}>Empire Card</button>
                 </div>
               </div>
               <div className="srow">
@@ -2698,6 +2711,48 @@ function EditorInner() {
                   {slide.image4 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image4: "", mediaType4: "image" })}>Media shorao</button>}
                 </div>
               </>)}
+              {st.preset === "empire" && (<>
+                <div className="srow">
+                  <label>Wordmark</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.empireWordmark || ""} placeholder="empire."
+                    onChange={(e) => update({ empireWordmark: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Attribution (headline er niche)</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.attribution || ""} placeholder="Jeff Bezos — Founder, Amazon"
+                    onChange={(e) => update({ attribution: e.target.value })} />
+                </div>
+                <NumSlider label="Wordmark size" min={24} max={120} step={2} value={st.empireWmSize ?? 59}
+                  onChange={(v) => setStyle({ empireWmSize: v })} display="px" />
+                <NumSlider label="Wordmark X" min={-300} max={600} step={2} value={st.empireWmX || 0}
+                  onChange={(v) => setStyle({ empireWmX: v })} display="px" />
+                <NumSlider label="Wordmark Y" min={-200} max={600} step={2} value={st.empireWmY || 0}
+                  onChange={(v) => setStyle({ empireWmY: v })} display="px" />
+                <Toggle label="Quote mark (“)" on={st.empireQuote !== false} onClick={() => setStyle({ empireQuote: st.empireQuote === false })} />
+                <NumSlider label="Quote size" min={60} max={440} step={2} value={st.empireQuoteSize ?? 430}
+                  onChange={(v) => setStyle({ empireQuoteSize: v })} display="px" />
+                <NumSlider label="Quote X" min={-300} max={600} step={2} value={st.empireQuoteX || 0}
+                  onChange={(v) => setStyle({ empireQuoteX: v })} display="px" />
+                <NumSlider label="Quote Y" min={-700} max={700} step={2} value={st.empireQuoteY || 0}
+                  onChange={(v) => setStyle({ empireQuoteY: v })} display="px" />
+                <NumSlider label="Attribution size" min={16} max={80} step={1} value={st.empireAttrSize ?? 37}
+                  onChange={(v) => setStyle({ empireAttrSize: v })} display="px" />
+                <NumSlider label="Attribution X" min={-300} max={600} step={2} value={st.empireAttrX || 0}
+                  onChange={(v) => setStyle({ empireAttrX: v })} display="px" />
+                <NumSlider label="Attribution Y" min={-400} max={400} step={2} value={st.empireAttrY || 0}
+                  onChange={(v) => setStyle({ empireAttrY: v })} display="px" />
+                <NumSlider label="Photo height (kalo block kotha theke)" min={200} max={1350} step={10} value={st.empirePhotoH ?? 790}
+                  onChange={(v) => setStyle({ empirePhotoH: v })} display="px" />
+                <NumSlider label="Gradient lomba (fade)" min={0} max={900} step={10} value={st.empireFadeH ?? 290}
+                  onChange={(v) => setStyle({ empireFadeH: v })} display="px" />
+                <NumSlider label="Gradient strength" min={0} max={100} step={1} value={st.empireShade ?? 100}
+                  onChange={(v) => setStyle({ empireShade: v })} display="%" />
+                <NumSlider label="Uporer shadow lomba (wordmark er pichone)" min={0} max={700} step={10} value={st.empireTopFadeH ?? 220}
+                  onChange={(v) => setStyle({ empireTopFadeH: v })} display="px" />
+                <NumSlider label="Uporer shadow strength" min={0} max={100} step={1} value={st.empireTopShade ?? 55}
+                  onChange={(v) => setStyle({ empireTopShade: v })} display="%" />
+                <div className="sub" style={{ marginBottom: 10 }}>Headline er lekha Text panel theke, size + upor-nich oikhan thekei (Headline size / Upor-nich)। Chobi r zoom / X / Y / brightness Photo panel theke। Canvas eo chobi tan diye pan, headline tan diye sorano jay।</div>
+              </>)}
               <div className="srow">
                 <label>Slide size</label>
                 <div className="toggle">
@@ -2706,7 +2761,7 @@ function EditorInner() {
                 </div>
               </div>
               <div className="sub" style={{ marginBottom: 10 }}>3:4 = reference page er size (ektu beshi lomba)। Puro carousel er sob slide (cover shoho) ek-i size rekho — noile Instagram crop kore dey।</div>
-              {st.preset !== "xcard" && st.preset !== "double" && st.preset !== "dcard" && (<>
+              {st.preset !== "xcard" && st.preset !== "double" && st.preset !== "dcard" && st.preset !== "empire" && (<>
               <div className="srow">
                 <label>Video frame</label>
                 <div className="toggle">
