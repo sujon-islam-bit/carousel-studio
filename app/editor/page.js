@@ -7,7 +7,7 @@ import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, mea
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA", watermark: "Watermark" };
+const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA", watermark: "Watermark", quote: "Quote Mark", wordmark: "Wordmark", attribution: "Attribution" };
 
 function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne, n, card = false, onMoveLeft, onMoveRight }) {
   const ref = useRef(null);
@@ -306,7 +306,11 @@ function EditorInner() {
     }
     if (el === "photo" && t === 10) return cardRect(10, st); // locked card = the media's frame
     if (el === "photo" && (t === 7 || t === 11)) return { x: 0, y: 0, w: 1080, h: Math.round(1350 * (Math.min(85, Math.max(10, st.endPhotoH ?? 46)) / 100)) };
-    if (el === "photo") return { x: 0, y: 0, w: 1080, h: 1350 };
+    // Template 12 excluded: its photo box is the preset's media frame
+    // (the t === 12 branch below) — this generic full-canvas box used
+    // to shadow that branch, so T12 pan drags computed their focal
+    // math against a 1080x1350 frame that doesn't exist on canvas.
+    if (el === "photo" && t !== 12) return { x: 0, y: 0, w: 1080, h: 1350 };
     if (el === "inset" && t === 2) {
       const [cx, cy] = insetCenter(st);
       const r = st.insetSize;
@@ -364,6 +368,13 @@ function EditorInner() {
         const m = measureTricks(s);
         return { x: m.hg.x + headlineXClamp(12, st) - 14, y: m.capTop - 15, w: m.hg.maxW + 28, h: m.blockH + 30 };
       }
+      if (st.preset === "empire" && (el === "quote" || el === "wordmark" || el === "attribution")) {
+        // Hit boxes from the shared layout (measureEmpire) — null
+        // when the element isn't painted (quote off / no attribution
+        // text), so it can't be grabbed or selected.
+        const L = measureEmpire(s);
+        return el === "quote" ? L.quoteBox : el === "wordmark" ? L.wmBox : L.attrBox;
+      }
     }
     if (el === "watermark" && t === 10) {
       // Card Reel watermark (measured spot inside the card — render.js).
@@ -410,6 +421,18 @@ function EditorInner() {
     if (t === 12) {
       // Video Text: headline first (it's the only free element), then
       // the locked frame (hit = the media inside it).
+      if (styleOf(slide).preset === "empire") {
+        // Empire Card: the quote and wordmark sit ON the photo band
+        // and the attribution under the headline — all three must be
+        // tested before the elements they overlap, or their drags
+        // would pan the photo / move the headline instead.
+        if (inside(elBox("quote"), 4)) return "quote";
+        if (inside(elBox("wordmark"), 4)) return "wordmark";
+        if (inside(elBox("headline"))) return "headline";
+        if (inside(elBox("attribution"), 4)) return "attribution";
+        if (inside(elBox("photo"))) return "photo";
+        return null;
+      }
       if (inside(elBox("headline"))) return "headline";
       if (inside(elBox("photo"))) return "photo";
       return null;
@@ -566,6 +589,7 @@ function EditorInner() {
   function panelForSel(hit) {
     if (!hit) return null;
     if (hit === "headline" || hit === "body" || hit === "cta") return "text";
+    if (hit === "quote" || hit === "wordmark" || hit === "attribution") return "slide";
     if (hit === "handle") return "handle";
     if (hit === "photo" || hit === "inset" || hit === "card" || hit === "watermark") return "photo";
     if (hit.startsWith("free:")) {
@@ -660,6 +684,26 @@ function EditorInner() {
       // is the canvas bottom minus the finger's Y, clamped to the same
       // range as the "Gradient lomba" slider it shares the value with.
       setStyle({ gradientHeight: Math.round(clamp(1350 - pt.y, 300, 1350)) });
+      return;
+    }
+    if (d.mode === "empfade") {
+      // Empire Card: the pill rides the gradient's TOP edge (photoH −
+      // fadeH) — dragging it up grows the black shadow, down shrinks
+      // it. Writes empireFadeH, the same field (and 0–900 range) as
+      // the "Gradient lomba (fade)" slider. pt.y is in canvas px;
+      // the style fields live on the 1350-tall base canvas, so
+      // convert through k exactly like the layout does.
+      const k = cdims.h / 1350;
+      const photoHpx = (d.st0.empirePhotoH ?? 790) * k;
+      setStyle({ empireFadeH: Math.round(clamp((photoHpx - pt.y) / k, 0, 900)) });
+      return;
+    }
+    if (d.mode === "emptopfade") {
+      // Empire Card top shadow: the pill rides its bottom edge —
+      // the pointer's Y IS the shadow's height (empireTopFadeH,
+      // same 0–700 range as its slider).
+      const k = cdims.h / 1350;
+      setStyle({ empireTopFadeH: Math.round(clamp(pt.y / k, 0, 700)) });
       return;
     }
     if (d.mode === "moveframe") {
@@ -795,6 +839,23 @@ function EditorInner() {
       } else {
         setStyle({ headlineX: Math.round(clamp((s0.headlineX || 0) + dx, -500, 500)), headlineY: Math.round(clamp((s0.headlineY || 0) + dy, -600, 600)) });
       }
+    } else if (d.el === "quote") {
+      // Empire Card quote mark: free X/Y drag — the same style fields
+      // (and clamp ranges) as the Slide panel's Quote X/Y sliders.
+      setStyle({
+        empireQuoteX: Math.round(clamp((s0.empireQuoteX || 0) + dx, -300, 600)),
+        empireQuoteY: Math.round(clamp((s0.empireQuoteY || 0) + dy, -700, 700)),
+      });
+    } else if (d.el === "wordmark") {
+      setStyle({
+        empireWmX: Math.round(clamp((s0.empireWmX || 0) + dx, -300, 600)),
+        empireWmY: Math.round(clamp((s0.empireWmY || 0) + dy, -200, 600)),
+      });
+    } else if (d.el === "attribution") {
+      setStyle({
+        empireAttrX: Math.round(clamp((s0.empireAttrX || 0) + dx, -300, 600)),
+        empireAttrY: Math.round(clamp((s0.empireAttrY || 0) + dy, -400, 400)),
+      });
     } else if (d.el === "handle") {
       setStyle({ handleOffset: Math.round(clamp((s0.handleOffset || 0) + dy, -200, 200)) });
     } else if (d.el === "inset") {
@@ -912,6 +973,30 @@ function EditorInner() {
     const pt = toCanvasPt(e);
     tapRef.current = null;
     dragRef.current = { el: "shade", mode: "shade", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) } };
+    captureOv(e);
+  }
+
+  // Empire Card: drag the bottom gradient's top edge (wide pill on the
+  // blend boundary, shown while the photo is selected). dragRef mode
+  // "empfade" — the move handler maps the pointer's canvas Y to
+  // empireFadeH, the same value the "Gradient lomba (fade)" slider edits.
+  function onEmpireFadeDown(e) {
+    e.stopPropagation();
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    dragRef.current = { el: "photo", mode: "empfade", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) } };
+    captureOv(e);
+  }
+
+  // Empire Card: drag the top shadow's bottom edge. dragRef mode
+  // "emptopfade" — the pointer's canvas Y becomes empireTopFadeH.
+  function onEmpireTopFadeDown(e) {
+    e.stopPropagation();
+    if (!slide) return;
+    const pt = toCanvasPt(e);
+    tapRef.current = null;
+    dragRef.current = { el: "photo", mode: "emptopfade", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) } };
     captureOv(e);
   }
 
@@ -1989,6 +2074,13 @@ function EditorInner() {
   // the photo or headline is selected on a cover slide (Template 1/2).
   const shadeTop = isCover && (sel === "photo" || sel === "headline")
     ? coverShadeTop(st, measureCover(slide)) : null;
+  // Empire Card shadow-edge pills (canvas px, from the shared layout):
+  // the bottom gradient's top edge and the top shadow's bottom edge,
+  // shown while the photo is selected — same wide-pill treatment as
+  // the covers' shade edge.
+  const empireFade = Number(slide.template) === 12 && st.preset === "empire" && sel === "photo"
+    ? (() => { const L = measureEmpire(slide); return { fadeY: L.photoH - L.fadeH, topY: Math.round((st.empireTopFadeH ?? 220) * L.k) }; })()
+    : null;
 
   return (
     <Shell>
@@ -2125,6 +2217,9 @@ function EditorInner() {
                       <button onClick={() => openQuickUpload("main")}>Upload</button>
                     </>)}
                     {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
+                    {sel === "quote" && <button onClick={() => setStyle({ empireQuoteX: 0, empireQuoteY: 0 })}>Reset position</button>}
+                    {sel === "wordmark" && <button onClick={() => setStyle({ empireWmX: 0, empireWmY: 0 })}>Reset position</button>}
+                    {sel === "attribution" && <button onClick={() => setStyle({ empireAttrX: 0, empireAttrY: 0 })}>Reset position</button>}
                     {sel === "handle" && (<>
                       <button onClick={() => setStyle({ handleOffset: 0 })}>Reset position</button>
                     </>)}
@@ -2175,6 +2270,12 @@ function EditorInner() {
                 <span className="selhandle-wide shade" style={{ top: `${(shadeTop / cdims.h) * 100}%` }}
                   onPointerDown={onShadeDown} role="button" aria-label="Kalo shade upor-nich" />
               )}
+              {empireFade && (<>
+                <span className="selhandle-wide shade" style={{ top: `${(empireFade.fadeY / cdims.h) * 100}%` }}
+                  onPointerDown={onEmpireFadeDown} role="button" aria-label="Kalo shade upor-nich" />
+                <span className="selhandle-wide shade" style={{ top: `${(empireFade.topY / cdims.h) * 100}%` }}
+                  onPointerDown={onEmpireTopFadeDown} role="button" aria-label="Uporer shade upor-nich" />
+              </>)}
             </div>
           </div>
           <div className="slides">
@@ -2751,7 +2852,7 @@ function EditorInner() {
                   onChange={(v) => setStyle({ empireTopFadeH: v })} display="px" />
                 <NumSlider label="Uporer shadow strength" min={0} max={100} step={1} value={st.empireTopShade ?? 55}
                   onChange={(v) => setStyle({ empireTopShade: v })} display="%" />
-                <div className="sub" style={{ marginBottom: 10 }}>Headline er lekha Text panel theke, size + upor-nich oikhan thekei (Headline size / Upor-nich)। Chobi r zoom / X / Y / brightness Photo panel theke। Canvas eo chobi tan diye pan, headline tan diye sorano jay।</div>
+                <div className="sub" style={{ marginBottom: 10 }}>Headline er lekha Text panel theke, size + upor-nich oikhan thekei (Headline size / Upor-nich)। Chobi r zoom / X / Y / brightness Photo panel theke। Canvas eo chobi tan diye pan, headline / quote / wordmark / naam tan diye sorano jay — ar chobi select thakle kalo shade er dharer pill tan diye shade lomba / choto kora jay।</div>
               </>)}
               <div className="srow">
                 <label>Slide size</label>
