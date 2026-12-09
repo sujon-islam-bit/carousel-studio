@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -161,6 +161,9 @@ function EditorInner() {
   const [vidPlaying, setVidPlaying] = useState(true);
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
+  const [dlEngine, setDlEngine] = useState("server"); // server | phone (video bake route)
+  const [serverState, setServerState] = useState("unknown"); // unknown | ok | no
+  const serverRef = useRef(null); // { url, token, exp } | { dead: true }
   const rafRef = useRef(0);
   const [sheetH, setSheetH] = useState(86); // mobile bottom-sheet height, dvh (opens FULL)
   const [sheetDrag, setSheetDrag] = useState(false);
@@ -225,6 +228,15 @@ function EditorInner() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dlOpen, dlSel, dlFormat, dlScale, dlQualityMode, dlVideoMode, slides, accent]);
+  // Probe the render server when the download sheet opens, so the
+  // engine chips can show whether "Server" is really available.
+  useEffect(() => {
+    if (!dlOpen || serverState !== "unknown") return;
+    getServerAuth()
+      .then(() => setServerState("ok"))
+      .catch(() => setServerState("no"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dlOpen, serverState]);
   const dragRef = useRef(null);
   const tapRef = useRef(null);
   const swipeRef = useRef(null);
@@ -1328,7 +1340,7 @@ function EditorInner() {
   // synchronously, inside the gesture.
   function dlKey(i) {
     const quality = dlQualityMode === "high" ? 92 : 70;
-    return [i, dlFormat, dlScale, quality, dlVideoMode, accent, JSON.stringify(slides?.[i] || null)].join("|");
+    return [i, dlFormat, dlScale, quality, dlVideoMode, dlEngine, accent, JSON.stringify(slides?.[i] || null)].join("|");
   }
 
   function dlFileCached(i) {
@@ -1361,6 +1373,133 @@ function EditorInner() {
   }
 
   const isVidSlide = (s) => s?.mediaType === "video" && !!s?.image;
+
+  // ---- Server-side video render (render worker on the Lightsail box) ----
+  // The phone bake below plays the clip in real time through
+  // MediaRecorder — slow, and the file can balloon. The worker instead
+  // gets: the source video, a transparent overlay PNG of the slide's
+  // static art (headline/shade/frame, media window knocked out) and a
+  // geometry spec; ffmpeg cover-fits the video into the window exactly
+  // like coverDraw does and lays the overlay on top. Any failure falls
+  // back to the phone bake.
+  async function getServerAuth() {
+    const cur = serverRef.current;
+    if (cur?.dead) throw new Error("render server off");
+    if (cur && cur.exp > Date.now() + 60_000) return cur;
+    try {
+      const r = await fetch("/api/render/sign", { method: "POST" });
+      if (!r.ok) throw new Error("sign fail");
+      const j = await r.json();
+      serverRef.current = { url: j.url, token: j.token, exp: j.exp };
+      return serverRef.current;
+    } catch (e) {
+      serverRef.current = { dead: true };
+      throw e;
+    }
+  }
+
+  // Server route limits (V1): native scale only, the main media slot
+  // must be the slide's ONLY video (inset / free-element videos stay on
+  // the phone bake), and the template must expose a media window.
+  function serverEligible(s) {
+    if (dlScale !== 1) return false;
+    if (![1, 2, 3, 4, 5, 7, 9, 10].includes(Number(s?.template))) return false;
+    if (s.mediaType2 === "video" && s.image2) return false;
+    if ((s.elements || []).some((e) => e.kind === "image" && e.mediaType === "video" && e.src)) return false;
+    return true;
+  }
+
+  function roundRectPath2(ctx, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  // Render the slide WITHOUT its main media, then knock the media
+  // window out to transparency so the worker's video shows through.
+  async function buildOverlayBlob(s) {
+    const v = await getVideoEl(s.image);
+    const win = videoWindow(s, v);
+    if (!win) throw new Error("no media window");
+    const c = document.createElement("canvas");
+    await renderSlide(c, s, accent, { omitMainMedia: true });
+    const ctx = c.getContext("2d");
+    if (win.punch === "rect") {
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "#000";
+      ctx.fillRect(win.rect.x, win.rect.y, win.rect.w, win.rect.h);
+      ctx.restore();
+    } else if (win.punch === "round") {
+      const ins = win.inset || 0;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "#000";
+      roundRectPath2(ctx, win.rect.x + ins, win.rect.y + ins,
+        win.rect.w - ins * 2, win.rect.h - ins * 2, (win.radius || 0) - ins);
+      ctx.fill();
+      ctx.restore();
+    }
+    // The Card Reel punch erases the in-card watermark; repaint it.
+    if (win.watermark) await paintCardWatermark(ctx, s);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    if (!blob) throw new Error("overlay fail");
+    return { win, blob };
+  }
+
+  async function serverVideoSlide(s, idx) {
+    const auth = await getServerAuth();
+    const { win, blob: overlayBlob } = await buildOverlayBlob(s);
+    const st = styleOf(s);
+    const spec = {
+      canvas: win.canvas,
+      rect: win.rect,
+      zoom: st.imgZoom || 1,
+      fx: (st.imgX ?? 50) / 100,
+      fy: (st.imgY ?? 50) / 100,
+      brightness: st.brightness ?? 1,
+      saturation: st.saturation ?? 1,
+      contrast: st.contrast ?? 1,
+      flipX: !!st.flipX,
+    };
+    const vBlob = await (await fetch(s.image)).blob();
+    const fd = new FormData();
+    fd.append("spec", JSON.stringify(spec));
+    fd.append("video", vBlob, `slide-${idx + 1}-src.mp4`);
+    fd.append("overlay", overlayBlob, "overlay.png");
+    setDlBusy(`Slide ${idx + 1} — server e upload hoiteche…`);
+    const r = await fetch(`${auth.url}/jobs`, {
+      method: "POST",
+      headers: { "x-worker-token": auth.token },
+      body: fd,
+    });
+    if (!r.ok) throw new Error(`server job fail (${r.status})`);
+    const { id } = await r.json();
+    const deadline = Date.now() + 9 * 60 * 1000;
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 2500));
+      const pr = await fetch(`${auth.url}/jobs/${id}`, {
+        headers: { "x-worker-token": auth.token },
+      });
+      if (!pr.ok) throw new Error("server status fail");
+      const pj = await pr.json();
+      if (pj.status === "done") break;
+      if (pj.status === "error") throw new Error(pj.error || "render error");
+      if (Date.now() > deadline) throw new Error("server timeout");
+      setDlBusy(`Slide ${idx + 1} — server e render hoiteche…`);
+    }
+    const fr = await fetch(`${auth.url}/jobs/${id}/file`, {
+      headers: { "x-worker-token": auth.token },
+    });
+    if (!fr.ok) throw new Error("server download fail");
+    const blob = await fr.blob();
+    return { blob, name: `slide-${idx + 1}.mp4` };
+  }
 
   // Bake a video slide into a real video file: play the source once (no
   // loop) while the slide renderer paints every frame onto a stream canvas.
@@ -1468,10 +1607,21 @@ function EditorInner() {
 
   async function slideFile(i, quality) {
     const s = slides[i];
-    if (isVidSlide(s) && dlVideoMode === "video" && typeof window !== "undefined" && window.MediaRecorder) {
-      setDlBusy(`Slide ${i + 1} — video render hoiteche…`);
-      const { blob, ext } = await exportVideoSlide(s);
-      return { blob, name: `slide-${i + 1}.${ext}` };
+    if (isVidSlide(s) && dlVideoMode === "video" && typeof window !== "undefined") {
+      // Server first when chosen + eligible; ANY failure quietly falls
+      // back to the phone bake below.
+      if (dlEngine === "server" && serverEligible(s)) {
+        try {
+          return await serverVideoSlide(s, i);
+        } catch (e) {
+          setDlBusy(`Slide ${i + 1} — server hoyni, phone e render hoiteche…`);
+        }
+      }
+      if (window.MediaRecorder) {
+        setDlBusy(`Slide ${i + 1} — video render hoiteche…`);
+        const { blob, ext } = await exportVideoSlide(s);
+        return { blob, name: `slide-${i + 1}.${ext}` };
+      }
     }
     const c = await renderScaled(s);
     const bytes = await canvasToBytes(c, dlFormat, quality);
@@ -2464,6 +2614,16 @@ function EditorInner() {
                 <button className={`chipbtn${dlVideoMode === "poster" ? " on" : ""}`} onClick={() => setDlVideoMode("poster")}>Poster (PNG/JPG)</button>
               </div>
               <div className="dl-hint">Video mode: puropuri video file, lekha shoho bake kora. Poster mode: ek frame er chobi.</div>
+              {dlVideoMode === "video" && (<>
+                <div className="dl-label">Render engine</div>
+                <div className="chiprow" style={{ margin: 0 }}>
+                  <button className={`chipbtn${dlEngine === "server" ? " on" : ""}`} disabled={serverState === "no"} onClick={() => setDlEngine("server")}>Server (fast)</button>
+                  <button className={`chipbtn${dlEngine === "phone" ? " on" : ""}`} onClick={() => setDlEngine("phone")}>Phone (slow)</button>
+                </div>
+                <div className="dl-hint">{serverState === "no"
+                  ? "Render server ekhon available na — phone ei render hobe."
+                  : "Server: video server e bane, phone free thake + audio shoho ashe. Phone: ager motoi, somoy lage."}</div>
+              </>)}
             </>)}
             <div className="dl-label">Slides</div>
             <div className="srow">
