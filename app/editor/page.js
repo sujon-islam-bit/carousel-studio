@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -329,6 +329,16 @@ function EditorInner() {
       const m = measureTextOnly(s);
       return { x: hg.x + headlineXClamp(8, st) - 10, y: m.top - 33, w: hg.maxW + 20, h: m.titleH + 66 };
     }
+    if (t === 12) {
+      // Video Text: the frame is LOCKED at TRICKS_RECT (owner's spec) —
+      // the photo box is that fixed rect and drags pan the media inside
+      // it; only the headline box is free.
+      if (el === "photo") return { ...TRICKS_RECT };
+      if (el === "headline") {
+        const m = measureTricks(s);
+        return { x: m.hg.x + headlineXClamp(12, st) - 14, y: m.capTop - 15, w: m.hg.maxW + 28, h: m.blockH + 30 };
+      }
+    }
     if (el === "watermark" && t === 10) {
       // Card Reel watermark (measured spot inside the card — render.js).
       const m = measureCardReel(s);
@@ -371,6 +381,13 @@ function EditorInner() {
       if (inside(elBox("photo"))) return "photo";
       return null;
     }
+    if (t === 12) {
+      // Video Text: headline first (it's the only free element), then
+      // the locked frame (hit = the media inside it).
+      if (inside(elBox("headline"))) return "headline";
+      if (inside(elBox("photo"))) return "photo";
+      return null;
+    }
     if (inside(elBox("card"))) return "card";
     if (t === 3 && inside(elBox("headline"))) return "headline";
     if (t === 5) {
@@ -401,6 +418,7 @@ function EditorInner() {
     if (t === 7 || t === 11) return measureEndCard(s).size;
     if (t === 8) return measureTextOnly(s).size;
     if (t === 9) return measureReel(s).size;
+    if (t === 12) return measureTricks(s).size;
     return styleOf(s).headlineSize;
   }
 
@@ -443,6 +461,12 @@ function EditorInner() {
       b.minY = -120;
       b.maxY = 700;
       b.baseY = clamp(st0.headlineY || 0, -120, 700);
+    } else if (t === 12) {
+      // Free text (owner's spec): anywhere on-canvas, but the block
+      // itself always stays fully inside so it can never be lost.
+      const m = measureTricks(s);
+      b.minY = (st0.headlineY || 0) - (m.capTop - 8);
+      b.maxY = (st0.headlineY || 0) + (1350 - 8 - (m.capTop + m.blockH));
     }
     return b;
   }
@@ -477,6 +501,10 @@ function EditorInner() {
       return { min: Math.round(y0 - (m.top - 8)), max: Math.round(y0 + (1350 - 8 - (m.top + m.titleH))) };
     }
     if (t === 9) return { min: -120, max: 260 };
+    if (t === 12) {
+      const m = measureTricks(slide);
+      return { min: Math.round(y0 - (m.capTop - 8)), max: Math.round(y0 + (1350 - 8 - (m.capTop + m.blockH))) };
+    }
     if (t === 6) return { min: -48, max: 260 };
     return { min: -260, max: 260 };
   }
@@ -522,7 +550,7 @@ function EditorInner() {
     // selected, don't switch selection or start a photo drag yet — arm a
     // tap candidate and decide at pointer-up (a real drag still moves the
     // photo when IT is selected, or swipes slides when it isn't).
-    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9 || t0 === 10 || t0 === 11)) {
+    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9 || t0 === 10 || t0 === 11 || t0 === 12)) {
       if (sel !== "photo") {
         // Background tap with another element selected: clear the
         // selection IMMEDIATELY, on pointer-down. (The old up-based check
@@ -706,8 +734,8 @@ function EditorInner() {
       const tt = Number(slide.template);
       const fh = tt === 7 || tt === 11
         ? Math.round(1350 * ((s0.endPhotoH ?? 46) / 100))
-        : tt === 9 || tt === 10 ? (d.box0?.h || 860) : 1350;
-      const fw = tt === 9 ? 1022 : tt === 10 ? (d.box0?.w || 1002) : 1080;
+        : tt === 9 || tt === 10 || tt === 12 ? (d.box0?.h || 860) : 1350;
+      const fw = tt === 9 ? 1022 : tt === 10 || tt === 12 ? (d.box0?.w || 1002) : 1080;
       const sc = Math.max(fw / dims.w, fh / dims.h) * (s0.imgZoom || 1);
       const ow = dims.w * sc - fw, oh = dims.h * sc - fh;
       const patch = {};
@@ -929,7 +957,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 11) {
+      if (tplParam >= 1 && tplParam <= 12) {
         // ALL ten templates must be reachable from the Templates page's
         // "Use koro" links — 7 and 8 used to be missing from this list,
         // so their links silently opened the demo carousel instead.
@@ -965,6 +993,9 @@ function EditorInner() {
         } else if (tplParam === 11) {
           s.image = "/demo/demo-cover.jpg";
           s.headline = "THIS ROBOT JUST LEARNED TO *COOK DINNER* ON ITS OWN";
+        } else if (tplParam === 12) {
+          s.image = "/demo/demo-media.jpg";
+          s.headline = "Senators press Jensen Huang on AI *chip exports*";
         }
         setSlides([s]);
       } else {
@@ -1147,13 +1178,15 @@ function EditorInner() {
       const tN = Number(slide.template);
       const isT3 = tN === 3;
       const isT9 = tN === 9;
+      const isT12 = tN === 12;
       const isT7 = tN === 7 || tN === 11;
       const mNews = isT3 ? measureNews(slide) : null;
       const mEnd = isT7 ? measureEndCard(slide) : null;
-      const L = isT3 || isT7 ? null : isT9 ? measureReel(slide) : measureCover(slide);
-      const fitSize = isT3 ? mNews.size : isT7 ? mEnd.size : L.size;
-      const origTop = isT3 ? mNews.top : isT7 ? mEnd.y : isT9 ? L.capTop - 16 : L.topY;
-      const origBlockH = isT3 ? mNews.blockH : isT7 ? mEnd.total : L.blockH;
+      const mTricks = isT12 ? measureTricks(slide) : null;
+      const L = isT3 || isT7 || isT12 ? null : isT9 ? measureReel(slide) : measureCover(slide);
+      const fitSize = isT3 ? mNews.size : isT7 ? mEnd.size : isT12 ? mTricks.size : L.size;
+      const origTop = isT3 ? mNews.top : isT7 ? mEnd.y : isT9 ? L.capTop - 16 : isT12 ? mTricks.capTop - 16 : L.topY;
+      const origBlockH = isT3 ? mNews.blockH : isT7 ? mEnd.total : isT12 ? mTricks.blockH : L.blockH;
       const el = {
         id: newElId(), kind: "text", text: slide.headline || "",
         x: headlineGeom(tN, stl).x + headlineXClamp(tN, stl),
@@ -1415,7 +1448,7 @@ function EditorInner() {
   // the phone bake), and the template must expose a media window.
   function serverEligible(s) {
     if (dlScale !== 1) return false;
-    if (![1, 2, 3, 4, 5, 7, 9, 10, 11].includes(Number(s?.template))) return false;
+    if (![1, 2, 3, 4, 5, 7, 9, 10, 11, 12].includes(Number(s?.template))) return false;
     if (s.mediaType2 === "video" && s.image2) return false;
     if ((s.elements || []).some((e) => e.kind === "image" && e.mediaType === "video" && e.src)) return false;
     return true;
