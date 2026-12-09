@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -14,7 +14,7 @@ function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, 
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
-  const dims = canvasSize(slide?.template);
+  const dims = canvasSize(slide?.template, slide ? styleOf(slide) : undefined);
   const isReel = dims.h > dims.w * 1.3;
   return (
     <span className={`thumbwrap${card ? " slidecardwrap" : ""}`}>
@@ -44,7 +44,7 @@ function DlThumb({ slide, accent, n, on, onClick, badge }) {
   useEffect(() => {
     if (ref.current) renderSlide(ref.current, slide, accent);
   }, [slide, accent]);
-  const dims = canvasSize(slide?.template);
+  const dims = canvasSize(slide?.template, slide ? styleOf(slide) : undefined);
   return (
     <button type="button" className={`dl-thumb${on ? " on" : ""}`} onClick={onClick} aria-label={`slide ${n}`}>
       <canvas ref={ref} width={dims.w} height={dims.h} />
@@ -172,7 +172,7 @@ function EditorInner() {
   const restoringRef = useRef(false);
   const slide = slides?.[current];
   // Canvas size is a template property (Reel Frame = 1080×1920).
-  const cdims = canvasSize(slide?.template);
+  const cdims = canvasSize(slide?.template, slide ? styleOf(slide) : undefined);
 
   // ---- Canva-style direct canvas editing ----
   const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
@@ -352,7 +352,7 @@ function EditorInner() {
       // Video Text: the frame is LOCKED at TRICKS_RECT (owner's spec) —
       // the photo box is that fixed rect and drags pan the media inside
       // it; only the headline box is free.
-      if (el === "photo") return { ...TRICKS_RECT };
+      if (el === "photo") return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
       if (el === "headline") {
         const m = measureTricks(s);
         return { x: m.hg.x + headlineXClamp(12, st) - 14, y: m.capTop - 15, w: m.hg.maxW + 28, h: m.blockH + 30 };
@@ -485,7 +485,7 @@ function EditorInner() {
       // itself always stays fully inside so it can never be lost.
       const m = measureTricks(s);
       b.minY = (st0.headlineY || 0) - (m.capTop - 8);
-      b.maxY = (st0.headlineY || 0) + (1350 - 8 - (m.capTop + m.blockH));
+      b.maxY = (st0.headlineY || 0) + (canvasSize(12, st0).h - 8 - (m.capTop + m.blockH));
     }
     return b;
   }
@@ -522,7 +522,7 @@ function EditorInner() {
     if (t === 9) return { min: -120, max: 260 };
     if (t === 12) {
       const m = measureTricks(slide);
-      return { min: Math.round(y0 - (m.capTop - 8)), max: Math.round(y0 + (1350 - 8 - (m.capTop + m.blockH))) };
+      return { min: Math.round(y0 - (m.capTop - 8)), max: Math.round(y0 + (canvasSize(12, st0).h - 8 - (m.capTop + m.blockH))) };
     }
     if (t === 6) return { min: -48, max: 260 };
     return { min: -260, max: 260 };
@@ -1957,7 +1957,8 @@ function EditorInner() {
     return { off: (st.reelMediaY || 0) || centred, max: Math.max(600, 1920 - 8 - mh - (L.headBottom + 24)) };
   })() : null;
   const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12].includes(Number(slide.template));
-  const dlDims = canvasSize((dlSel.size ? slides[Math.min(...dlSel)] : slide)?.template);
+  const dlRefSlide = dlSel.size ? slides[Math.min(...dlSel)] : slide;
+  const dlDims = canvasSize(dlRefSlide?.template, dlRefSlide ? styleOf(dlRefSlide) : undefined);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
   const topStatus = saving || dirty ? "Saving…" : projectId ? "All changes saved ✓" : "Not saved yet";
@@ -2568,6 +2569,24 @@ function EditorInner() {
                 End card jog koro
               </button>
             </div>
+            {Number(slide.template) === 12 && (<>
+              <div className="srow">
+                <label>Slide size</label>
+                <div className="toggle">
+                  <button className={!st.canvas34 ? "on" : ""} onClick={() => setStyle({ canvas34: false })}>4:5 · 1350</button>
+                  <button className={st.canvas34 ? "on" : ""} onClick={() => setStyle({ canvas34: true })}>3:4 · 1440</button>
+                </div>
+              </div>
+              <div className="sub" style={{ marginBottom: 10 }}>3:4 = reference page er size (ektu beshi lomba)। Puro carousel er sob slide (cover shoho) ek-i size rekho — noile Instagram crop kore dey।</div>
+              <div className="srow">
+                <label>Video frame</label>
+                <div className="toggle">
+                  <button className={st.frameAuto !== false ? "on" : ""} onClick={() => setStyle({ frameAuto: true })}>Auto (video ratio)</button>
+                  <button className={st.frameAuto === false ? "on" : ""} onClick={() => setStyle({ frameAuto: false })}>16:9 lock</button>
+                </div>
+              </div>
+              <div className="sub" style={{ marginBottom: 10 }}>Auto thakle frame upload kora video r ratio onujayi nije adjust hoy — 16:9 te full chaora, lomba (9:16) video te frame o lomba hoye majhkhane boshe।</div>
+            </>)}
             {Number(slide.template) === 2 && (<>
               <NumSlider label="Gol size" min={80} max={230} step={2} value={st.insetSize}
                 onChange={(v) => setStyle({ insetSize: v })} display="px" />
