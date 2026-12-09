@@ -2583,9 +2583,9 @@ function EditorInner() {
                 <label>Style</label>
                 <div className="toggle">
                   <button className={!st.preset || st.preset === "video" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
-                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit" })}>X Card</button>
+                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit", cardHeader: false })}>X Card</button>
                   <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
-                  <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard", mediaFit: "fit" })}>Double Card</button>
+                  <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard", mediaFit: "fit", cardHeader: false, cardHeader2: false })}>Double Card</button>
                 </div>
               </div>
               <div className="srow">
@@ -2596,6 +2596,13 @@ function EditorInner() {
                 </div>
               </div>
               {(st.preset === "xcard" || st.preset === "dcard") && (<>
+                <div className="srow">
+                  <label>Card header (gol logo + nam)</label>
+                  <div className="toggle">
+                    <button className={st.cardHeader !== false ? "on" : ""} onClick={() => setStyle({ cardHeader: true })}>Ache</button>
+                    <button className={st.cardHeader === false ? "on" : ""} onClick={() => setStyle({ cardHeader: false })}>Nai (SS mode)</button>
+                  </div>
+                </div>
                 <div className="srow">
                   <label>Name</label>
                   <input type="text" style={{ flex: 1 }} value={slide.xName || ""} placeholder="Sogen Handa"
@@ -2657,6 +2664,13 @@ function EditorInner() {
                 <div className="field">
                   <label>Card 2 — Handle</label>
                   <input value={slide.xHandle2 || ""} onChange={(e) => update({ xHandle2: e.target.value })} placeholder="@Chief1496" />
+                </div>
+                <div className="srow">
+                  <label>Card 2 — Header (gol logo + nam)</label>
+                  <div className="toggle">
+                    <button className={st.cardHeader2 !== false ? "on" : ""} onClick={() => setStyle({ cardHeader2: true })}>Ache</button>
+                    <button className={st.cardHeader2 === false ? "on" : ""} onClick={() => setStyle({ cardHeader2: false })}>Nai (SS mode)</button>
+                  </div>
                 </div>
                 <div className="srow">
                   <label>Card 2 — Verified badge</label>
