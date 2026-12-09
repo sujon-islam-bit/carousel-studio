@@ -1543,6 +1543,7 @@ function EditorInner() {
       saturation: st.saturation ?? 1,
       contrast: st.contrast ?? 1,
       flipX: !!st.flipX,
+      fit: st.mediaFit === "fit" ? "contain" : "cover",
     };
     const vBlob = await (await fetch(s.image)).blob();
     const fd = new FormData();
@@ -2587,7 +2588,14 @@ function EditorInner() {
                   <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard" })}>Double Card</button>
                 </div>
               </div>
-              {st.preset === "xcard" && (<>
+              <div className="srow">
+                <label>Media fit</label>
+                <div className="toggle">
+                  <button className={st.mediaFit !== "fit" ? "on" : ""} onClick={() => setStyle({ mediaFit: "crop" })}>Crop (fill)</button>
+                  <button className={st.mediaFit === "fit" ? "on" : ""} onClick={() => setStyle({ mediaFit: "fit" })}>Fit (screenshot)</button>
+                </div>
+              </div>
+              {(st.preset === "xcard" || st.preset === "dcard") && (<>
                 <div className="srow">
                   <label>Name</label>
                   <input type="text" style={{ flex: 1 }} value={slide.xName || ""} placeholder="Sogen Handa"

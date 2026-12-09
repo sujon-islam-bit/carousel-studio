@@ -315,7 +315,7 @@ async function processJob(job) {
   // scaled video is first composited onto a rect-sized transparent layer
   // at (-(dw-rw)*fx, -(dh-rh)*fy) — negative offsets crop, positive pad —
   // and that layer is then placed at (rect.x, rect.y) on the main canvas.
-  const s = Math.max(rw / iw, rh / ih) * zoom;
+  const s = (spec.fit === 'contain' ? Math.min(rw / iw, rh / ih) : Math.max(rw / iw, rh / ih)) * zoom;
   const dw = Math.max(2, 2 * Math.round((iw * s) / 2));
   const dh = Math.max(2, 2 * Math.round((ih * s) / 2));
   const ox = Math.round(-(dw - rw) * fx);
