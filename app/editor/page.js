@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -352,7 +352,10 @@ function EditorInner() {
       // Video Text: the frame is LOCKED at TRICKS_RECT (owner's spec) —
       // the photo box is that fixed rect and drags pan the media inside
       // it; only the headline box is free.
-      if (el === "photo") return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
+      if (el === "photo") {
+        if (st.preset === "xcard") { const L = measureXCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0); return { ...L.media }; }
+        return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
+      }
       if (el === "headline") {
         const m = measureTricks(s);
         return { x: m.hg.x + headlineXClamp(12, st) - 14, y: m.capTop - 15, w: m.hg.maxW + 28, h: m.blockH + 30 };
@@ -2571,6 +2574,46 @@ function EditorInner() {
             </div>
             {Number(slide.template) === 12 && (<>
               <div className="srow">
+                <label>Style</label>
+                <div className="toggle">
+                  <button className={st.preset !== "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
+                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64 })}>X Card</button>
+                </div>
+              </div>
+              {st.preset === "xcard" && (<>
+                <div className="srow">
+                  <label>Name</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xName || ""} placeholder="Sogen Handa"
+                    onChange={(e) => update({ xName: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Handle</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xHandle || ""} placeholder="@sogen_handa"
+                    onChange={(e) => update({ xHandle: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Verified</label>
+                  <div className="toggle">
+                    <button className={st.xVerified !== false ? "on" : ""} onClick={() => setStyle({ xVerified: true })}>Badge ache</button>
+                    <button className={st.xVerified === false ? "on" : ""} onClick={() => setStyle({ xVerified: false })}>Badge nai</button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label>Post er lekha (card er vitore)</label>
+                  <textarea rows={4} style={{ width: "100%" }} value={slide.bodyText || ""} placeholder="X post er lekha ta ekhane daw"
+                    onChange={(e) => update({ bodyText: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Avatar (gol chobi)</label>
+                  <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                    <b>{slide.image2 ? "Avatar ache — bodlate tap koro" : "Avatar chobi upload koro"}</b>
+                    <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: "image" })); }} />
+                  </label>
+                  {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Avatar shorao</button>}
+                </div>
+                <div className="sub" style={{ marginBottom: 10 }}>Card er media (chobi ba video) Media panel theke upload koro। Lekha lomba hole card nijei lomba hobe; media na dile text-only card hobe। Headline (Text panel) dile card er baire upor e boshe।</div>
+              </>)}
+              <div className="srow">
                 <label>Slide size</label>
                 <div className="toggle">
                   <button className={!st.canvas34 ? "on" : ""} onClick={() => setStyle({ canvas34: false })}>4:5 · 1350</button>
@@ -2578,6 +2621,7 @@ function EditorInner() {
                 </div>
               </div>
               <div className="sub" style={{ marginBottom: 10 }}>3:4 = reference page er size (ektu beshi lomba)। Puro carousel er sob slide (cover shoho) ek-i size rekho — noile Instagram crop kore dey।</div>
+              {st.preset !== "xcard" && (<>
               <div className="srow">
                 <label>Video frame</label>
                 <div className="toggle">
@@ -2585,6 +2629,7 @@ function EditorInner() {
                   <button className={st.frameAuto === false ? "on" : ""} onClick={() => setStyle({ frameAuto: false })}>16:9 lock</button>
                 </div>
               </div>
+              </>)}
               <div className="sub" style={{ marginBottom: 10 }}>Auto thakle frame upload kora video r ratio onujayi nije adjust hoy — 16:9 te full chaora, lomba (9:16) video te frame o lomba hoye majhkhane boshe।</div>
             </>)}
             {Number(slide.template) === 2 && (<>
