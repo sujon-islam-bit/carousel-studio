@@ -112,6 +112,24 @@ function FieldBtns({ inputRef, text, id, copied, setCopied }) {
   );
 }
 
+// Type-the-code colour field (owner's ask, 2026-12-09): sits next to
+// the colour picker box — type or paste a hex code (#0B0F12) and it
+// applies as soon as the code is complete; the picker still works too.
+function HexInput({ value, onCommit }) {
+  const [txt, setTxt] = useState(value || "");
+  useEffect(() => { setTxt(value || ""); }, [value]);
+  return (
+    <input type="text" className="hexin" value={txt} placeholder="#0B0F12" spellCheck={false}
+      onChange={(e) => {
+        setTxt(e.target.value);
+        let s = e.target.value.trim();
+        if (!s.startsWith("#")) s = "#" + s;
+        if (/^#[0-9a-fA-F]{6}$/.test(s)) onCommit(s.toUpperCase());
+      }}
+      onBlur={() => setTxt(value || "")} />
+  );
+}
+
 function Toggle({ label, on, onClick }) {
   return (
     <div className="srow">
@@ -1932,7 +1950,7 @@ function EditorInner() {
     const centred = reelMediaTop(L, mh) - (L.headBottom + 24);
     return { off: (st.reelMediaY || 0) || centred, max: Math.max(600, 1920 - 8 - mh - (L.headBottom + 24)) };
   })() : null;
-  const isInner = [3, 4, 5, 6, 7, 8, 9, 10].includes(Number(slide.template));
+  const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12].includes(Number(slide.template));
   const dlDims = canvasSize((dlSel.size ? slides[Math.min(...dlSel)] : slide)?.template);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
   const saveStatus = saving ? "Saving…" : dirty ? "Tap to save" : projectId ? "All changes saved" : "Tap to save";
@@ -2309,7 +2327,7 @@ function EditorInner() {
               <label>Headline rong</label>
               <input type="color" value={st.headlineColor}
                 onChange={(e) => setStyle({ headlineColor: e.target.value })} />
-              <span className="val">{st.headlineColor}</span>
+              <HexInput value={st.headlineColor} onCommit={(v) => setStyle({ headlineColor: v })} />
             </div>
           </>)}
 
@@ -2334,7 +2352,7 @@ function EditorInner() {
                 <label>Background</label>
                 <input type="color" value={st.bgColor}
                   onChange={(e) => setStyle({ bgColor: e.target.value })} />
-                <span className="val">{st.bgColor}</span>
+                <HexInput value={st.bgColor} onCommit={(v) => setStyle({ bgColor: v })} />
               </div>
             )}
             {isCover && (<>
