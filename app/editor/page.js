@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard, measureDouble } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard, measureDouble, measureDoubleCard, mediaDimsSync } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -355,6 +355,7 @@ function EditorInner() {
       if (el === "photo") {
         if (st.preset === "xcard") { const L = measureXCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0); return { ...L.media }; }
         if (st.preset === "double") { const L = measureDouble(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0, 0, 0); return { ...L.media1 }; }
+        if (st.preset === "dcard") { const d2 = mediaDimsSync(s.image4, s.mediaType4); const L = measureDoubleCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0, d2.w, d2.h); return L.c1 ? { ...L.c1.media } : { x: 0, y: 0, w: 0, h: 0 }; }
         return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
       }
       if (el === "headline") {
@@ -1478,6 +1479,7 @@ function EditorInner() {
     if (dlScale !== 1) return false;
     if (![1, 2, 3, 4, 5, 7, 9, 10, 11, 12].includes(Number(s?.template))) return false;
     if (s.mediaType2 === "video" && s.image2) return false;
+    if (Number(s.template) === 12 && styleOf(s).preset === "dcard" && s.mediaType4 === "video" && s.image4) return false;
     if ((s.elements || []).some((e) => e.kind === "image" && e.mediaType === "video" && e.src)) return false;
     return true;
   }
@@ -1497,6 +1499,7 @@ function EditorInner() {
   // window out to transparency so the worker's video shows through.
   async function buildOverlayBlob(s) {
     if (Number(s.template) === 12 && styleOf(s).preset === "double" && s.image2) await loadMedia(s.image2, s.mediaType2);
+    if (Number(s.template) === 12 && styleOf(s).preset === "dcard" && s.image4) await loadMedia(s.image4, s.mediaType4);
     const v = await getVideoEl(s.image);
     const win = videoWindow(s, v);
     if (!win) throw new Error("no media window");
@@ -2581,6 +2584,7 @@ function EditorInner() {
                   <button className={!st.preset || st.preset === "video" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
                   <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64 })}>X Card</button>
                   <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
+                  <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard" })}>Double Card</button>
                 </div>
               </div>
               {st.preset === "xcard" && (<>
@@ -2628,6 +2632,50 @@ function EditorInner() {
                 </div>
                 <div className="sub" style={{ marginBottom: 10 }}>Dui media por por boshe — protteke nijer ratio te। Headline Text panel theke daw।</div>
               </>)}
+              {st.preset === "dcard" && (<>
+                <div className="srow">
+                  <label>Card 1 (upor)</label>
+                  <button className={`chipbtn ${st.card1 !== false ? "on" : ""}`} onClick={() => setStyle({ card1: !(st.card1 !== false) })}>{st.card1 !== false ? "On" : "Off"}</button>
+                </div>
+                <div className="srow">
+                  <label>Card 2 (niche)</label>
+                  <button className={`chipbtn ${st.card2 !== false ? "on" : ""}`} onClick={() => setStyle({ card2: !(st.card2 !== false) })}>{st.card2 !== false ? "On" : "Off"}</button>
+                </div>
+                <div className="sub" style={{ marginBottom: 10 }}>Ekta off korle arekta nijei majhkhane adjust hoye boshe। Card 1 er nam/handle/lekha/avatar upor er X Card field gulo theke ashe।</div>
+                <div className="field">
+                  <label>Card 2 — Nam</label>
+                  <input value={slide.xName2 || ""} onChange={(e) => update({ xName2: e.target.value })} placeholder="Wesley Blomquist" />
+                </div>
+                <div className="field">
+                  <label>Card 2 — Handle</label>
+                  <input value={slide.xHandle2 || ""} onChange={(e) => update({ xHandle2: e.target.value })} placeholder="@Chief1496" />
+                </div>
+                <div className="srow">
+                  <label>Card 2 — Verified badge</label>
+                  <button className={`chipbtn ${st.xVerified2 !== false ? "on" : ""}`} onClick={() => setStyle({ xVerified2: !(st.xVerified2 !== false) })}>{st.xVerified2 !== false ? "On" : "Off"}</button>
+                </div>
+                <div className="field">
+                  <label>Card 2 — Post er lekha</label>
+                  <textarea rows={4} value={slide.bodyText2 || ""} onChange={(e) => update({ bodyText2: e.target.value })} placeholder="Post er text ekhane likho…" />
+                </div>
+                <div className="field">
+                  <label>Card 2 — Avatar (gol chobi)</label>
+                  <label className={`drop${slide.image3 ? " filled" : ""}`}>
+                    <b>{slide.image3 ? "Avatar ache — bodlate tap koro" : "Avatar chobi upload koro"}</b>
+                    <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image3: d, mediaType3: "image" })); }} />
+                  </label>
+                  {slide.image3 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image3: "", mediaType3: "image" })}>Avatar shorao</button>}
+                </div>
+                <div className="field">
+                  <label>Card 2 — Media (chobi / video)</label>
+                  <label className={`drop${slide.image4 ? " filled" : ""}`}>
+                    <b>{slide.image4 ? "Media ache — bodlate tap koro" : "Chobi ba video upload koro"}</b>
+                    <br />ratio onujayi card nijei adjust hobe
+                    <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image4: d, mediaType4: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
+                  </label>
+                  {slide.image4 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image4: "", mediaType4: "image" })}>Media shorao</button>}
+                </div>
+              </>)}
               <div className="srow">
                 <label>Slide size</label>
                 <div className="toggle">
@@ -2636,7 +2684,7 @@ function EditorInner() {
                 </div>
               </div>
               <div className="sub" style={{ marginBottom: 10 }}>3:4 = reference page er size (ektu beshi lomba)। Puro carousel er sob slide (cover shoho) ek-i size rekho — noile Instagram crop kore dey।</div>
-              {st.preset !== "xcard" && st.preset !== "double" && (<>
+              {st.preset !== "xcard" && st.preset !== "double" && st.preset !== "dcard" && (<>
               <div className="srow">
                 <label>Video frame</label>
                 <div className="toggle">
