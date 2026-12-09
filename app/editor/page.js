@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark, measureTricks, TRICKS_RECT, tricksRect, measureXCard, measureDouble } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -354,6 +354,7 @@ function EditorInner() {
       // it; only the headline box is free.
       if (el === "photo") {
         if (st.preset === "xcard") { const L = measureXCard(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0); return { ...L.media }; }
+        if (st.preset === "double") { const L = measureDouble(s, dimsRef.current?.w || 0, dimsRef.current?.h || 0, 0, 0); return { ...L.media1 }; }
         return { ...tricksRect(canvasSize(12, st).h, dimsRef.current?.w || 0, dimsRef.current?.h || 0, st) };
       }
       if (el === "headline") {
@@ -1495,6 +1496,7 @@ function EditorInner() {
   // Render the slide WITHOUT its main media, then knock the media
   // window out to transparency so the worker's video shows through.
   async function buildOverlayBlob(s) {
+    if (Number(s.template) === 12 && styleOf(s).preset === "double" && s.image2) await loadMedia(s.image2, s.mediaType2);
     const v = await getVideoEl(s.image);
     const win = videoWindow(s, v);
     if (!win) throw new Error("no media window");
@@ -2576,8 +2578,9 @@ function EditorInner() {
               <div className="srow">
                 <label>Style</label>
                 <div className="toggle">
-                  <button className={st.preset !== "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
+                  <button className={!st.preset || st.preset === "video" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
                   <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64 })}>X Card</button>
+                  <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
                 </div>
               </div>
               {st.preset === "xcard" && (<>
@@ -2613,6 +2616,18 @@ function EditorInner() {
                 </div>
                 <div className="sub" style={{ marginBottom: 10 }}>Card er media (chobi ba video) Media panel theke upload koro। Lekha lomba hole card nijei lomba hobe; media na dile text-only card hobe। Headline (Text panel) dile card er baire upor e boshe।</div>
               </>)}
+              {st.preset === "double" && (<>
+                <div className="field">
+                  <label>Media 2 (nicher ta)</label>
+                  <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                    <b>{slide.image2 ? "Media 2 ache — bodlate tap koro" : "Ditiyo chobi / video upload koro"}</b>
+                    <br />upor er media Media panel theke, nicher ta ekhan theke
+                    <input type="file" accept="image/*,video/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: f?.type?.startsWith("video/") ? "video" : "image" })); }} />
+                  </label>
+                  {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Media 2 shorao</button>}
+                </div>
+                <div className="sub" style={{ marginBottom: 10 }}>Dui media por por boshe — protteke nijer ratio te। Headline Text panel theke daw।</div>
+              </>)}
               <div className="srow">
                 <label>Slide size</label>
                 <div className="toggle">
@@ -2621,7 +2636,7 @@ function EditorInner() {
                 </div>
               </div>
               <div className="sub" style={{ marginBottom: 10 }}>3:4 = reference page er size (ektu beshi lomba)। Puro carousel er sob slide (cover shoho) ek-i size rekho — noile Instagram crop kore dey।</div>
-              {st.preset !== "xcard" && (<>
+              {st.preset !== "xcard" && st.preset !== "double" && (<>
               <div className="srow">
                 <label>Video frame</label>
                 <div className="toggle">
