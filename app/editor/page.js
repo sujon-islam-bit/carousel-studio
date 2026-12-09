@@ -177,6 +177,7 @@ function EditorInner() {
   // ---- Canva-style direct canvas editing ----
   const [sel, setSel] = useState(null); // photo | headline | handle | inset | card
   const [vidPlaying, setVidPlaying] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [dlVideoMode, setDlVideoMode] = useState("video"); // video | poster
   const [dlEngine, setDlEngine] = useState("server"); // server | phone (video bake route)
@@ -1091,7 +1092,8 @@ function EditorInner() {
     let busy = false;
     (async () => {
       const els = [];
-      if (slide.mediaType === "video" && slide.image) { const v = await getVideoEl(slide.image); if (v) els.push(v); }
+      let mainV = null;
+      if (slide.mediaType === "video" && slide.image) { const v = await getVideoEl(slide.image); if (v) { els.push(v); mainV = v; } }
       if (slide.mediaType2 === "video" && slide.image2) { const v = await getVideoEl(slide.image2); if (v) els.push(v); }
       for (const fe of slide.elements || []) {
         if (fe.kind === "image" && fe.mediaType === "video" && fe.src) { const vf = await getVideoEl(fe.src); if (vf) els.push(vf); }
@@ -1099,6 +1101,10 @@ function EditorInner() {
       if (stop || !els.length) return;
       for (const v of els) {
         v.loop = slide.videoLoop !== false;
+        // Preview sound (owner's ask, 2026-12-09): elements are born
+        // muted (autoplay rule) — the Sound toggle unmutes ONLY the
+        // main media of the current slide; inset/free videos stay mute.
+        v.muted = !(soundOn && v === mainV);
         if (vidPlaying) { try { await v.play(); } catch {} } else v.pause();
       }
       if (!vidPlaying) return;
@@ -1120,7 +1126,7 @@ function EditorInner() {
       if (slide.mediaType2 === "video" && slide.image2) getVideoEl(slide.image2).then((v) => v && v.pause());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasVideo, slide, accent, vidPlaying]);
+  }, [hasVideo, slide, accent, vidPlaying, soundOn]);
 
   const update = useCallback(
     (patch) => {
@@ -2442,7 +2448,9 @@ function EditorInner() {
             {slide.mediaType === "video" && slide.image && (<>
               <div className="row" style={{ marginBottom: 9 }}>
                 <button className="btn" onClick={() => setVidPlaying(!vidPlaying)}>{vidPlaying ? "⏸ Pause" : "▶ Play"}</button>
+                <button className="btn" onClick={() => setSoundOn(!soundOn)}>{soundOn ? "🔊 Sound on" : "🔇 Sound off"}</button>
               </div>
+              <div className="sub" style={{ marginBottom: 10 }}>Editor preview te sound shunte Sound on koro. Download er sound: Server (fast) engine e sound shoho-i ashe — Phone engine e sound ashe na।</div>
               <Toggle label="Video loop" on={slide.videoLoop !== false}
                 onClick={() => update({ videoLoop: slide.videoLoop === false ? true : false })} />
               <div className="sub" style={{ marginBottom: 10 }}>Zoom / X / Y / brightness — sob e video frame eo kaj kore. Download e video hisebe export hobe (niche dekho).</div>
