@@ -2583,9 +2583,9 @@ function EditorInner() {
                 <label>Style</label>
                 <div className="toggle">
                   <button className={!st.preset || st.preset === "video" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
-                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64 })}>X Card</button>
+                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit" })}>X Card</button>
                   <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
-                  <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard" })}>Double Card</button>
+                  <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard", mediaFit: "fit" })}>Double Card</button>
                 </div>
               </div>
               <div className="srow">
