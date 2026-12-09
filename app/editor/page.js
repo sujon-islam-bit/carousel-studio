@@ -2845,6 +2845,12 @@ function EditorInner() {
                   onChange={(v) => setStyle({ empireQuoteX: v })} display="px" />
                 <NumSlider label="Quote Y" min={-700} max={700} step={2} value={st.empireQuoteY || 0}
                   onChange={(v) => setStyle({ empireQuoteY: v })} display="px" />
+                <div className="srow">
+                  <label>Quote rong</label>
+                  <input type="color" value={st.empireQuoteColor || "#01BF61"}
+                    onChange={(e) => setStyle({ empireQuoteColor: e.target.value })} />
+                  <HexInput value={st.empireQuoteColor || "#01BF61"} onCommit={(v) => setStyle({ empireQuoteColor: v })} />
+                </div>
                 <NumSlider label="Attribution size" min={16} max={80} step={1} value={st.empireAttrSize ?? 37}
                   onChange={(v) => setStyle({ empireAttrSize: v })} display="px" />
                 <NumSlider label="Attribution X" min={-300} max={600} step={2} value={st.empireAttrX || 0}
