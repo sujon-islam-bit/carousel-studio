@@ -689,13 +689,20 @@ function EditorInner() {
     if (d.mode === "empfade") {
       // Empire Card: the pill rides the gradient's TOP edge (photoH −
       // fadeH) — dragging it up grows the black shadow, down shrinks
-      // it. Writes empireFadeH, the same field (and 0–900 range) as
-      // the "Gradient lomba (fade)" slider. pt.y is in canvas px;
-      // the style fields live on the 1350-tall base canvas, so
-      // convert through k exactly like the layout does.
+      // it. Writes empireFadeH, the same field as the "Gradient lomba
+      // (fade)" slider. pt.y is in canvas px; the style fields live
+      // on the 1350-tall base canvas, so convert through k exactly
+      // like the layout does. FLOOR 120 (the slider's 0 stays a
+      // deliberate choice): the pill is a full-width target sitting
+      // mid-photo, so a downward PHOTO pan that catches it would
+      // otherwise ride the fade straight to 0 and leave the photo
+      // meeting the black block in one hard line — the exact bug the
+      // owner screenshotted on 2026-12-10 (his saved project had
+      // empireFadeH 0). A pill drag may shrink the shadow, never
+      // erase the melt.
       const k = cdims.h / 1350;
       const photoHpx = (d.st0.empirePhotoH ?? 790) * k;
-      setStyle({ empireFadeH: Math.round(clamp((photoHpx - pt.y) / k, 0, 900)) });
+      setStyle({ empireFadeH: Math.round(clamp((photoHpx - pt.y) / k, 120, 900)) });
       return;
     }
     if (d.mode === "emptopfade") {
