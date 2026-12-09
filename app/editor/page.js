@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import { TEMPLATES, blankSlide, demoSlides, defaultStyle, styleOf, endCardSlide } from "@/lib/templates";
-import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark } from "@/lib/render";
+import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, measureCover, coverShadeTop, measureEndCard, measureReel, measureCardReel, measureNews, measureTextOnly, headlineXClamp, reelMediaTop, reelMediaH, canvasSize, insetCenter, cardRect, getVideoEl, loadMedia, measureFreeText, mediaKey, headlineGeom, HEADLINE_FONT_IDS, videoWindow, paintCardWatermark } from "@/lib/render";
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -281,7 +281,7 @@ function EditorInner() {
       }
       if (el === "photo") {
         const d = dimsRef.current;
-        const mh = d?.w ? Math.round(Math.min(1000, Math.max(380, (1022 * d.h) / d.w))) : 860;
+        const mh = d?.w ? reelMediaH(st, d.w, d.h) : 860;
         return { x: 29, y: reelMediaTop(L, mh), w: 1022, h: mh };
       }
     }
@@ -825,7 +825,16 @@ function EditorInner() {
     if (sel !== "photo" || !slide) return;
     const pt = toCanvasPt(e);
     tapRef.current = null;
-    dragRef.current = { el: "photo", mode: "moveframe", sx: pt.x, sy: pt.y, st0: { ...styleOf(slide) }, box0: elBox("photo") };
+    const st0 = { ...styleOf(slide) };
+    const box0 = elBox("photo");
+    // With reelMediaY = 0 the lane sits AUTO-CENTRED; bake that centre
+    // into the drag's starting offset so the frame doesn't jump to the
+    // top-anchored base the moment the drag begins.
+    if (Number(slide.template) === 9 && !(st0.reelMediaY || 0) && box0) {
+      const L0 = measureReel({ ...slide, style: st0 });
+      st0.reelMediaY = box0.y - (L0.headBottom + 24);
+    }
+    dragRef.current = { el: "photo", mode: "moveframe", sx: pt.x, sy: pt.y, st0, box0 };
     captureOv(e);
   }
 
@@ -1880,6 +1889,16 @@ function EditorInner() {
   const isReel = Number(slide.template) === 9;
   const isCardReel = Number(slide.template) === 10;
   const hasHandle = isCover || isReel; // covers: Handle Line · reel: post header
+  // Reel Frame: the frame-move slider shows the EFFECTIVE offset — with
+  // reelMediaY = 0 the lane auto-centres under the headline, so the
+  // slider starts from that centred spot instead of the top base.
+  const reelEff = isReel ? (() => {
+    const d = dimsRef.current;
+    const mh = d?.w ? reelMediaH(st, d.w, d.h) : 860;
+    const L = measureReel(slide);
+    const centred = reelMediaTop(L, mh) - (L.headBottom + 24);
+    return { off: (st.reelMediaY || 0) || centred, max: Math.max(600, 1920 - 8 - mh - (L.headBottom + 24)) };
+  })() : null;
   const isInner = [3, 4, 5, 6, 7, 8, 9, 10].includes(Number(slide.template));
   const dlDims = canvasSize((dlSel.size ? slides[Math.min(...dlSel)] : slide)?.template);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
@@ -2407,9 +2426,16 @@ function EditorInner() {
               <Toggle label="Ulta (flip)" on={st.flipX} onClick={() => setStyle({ flipX: !st.flipX })} />
             </>)}
             {isReel && (<>
-              <NumSlider label="Frame upor-nich" min={-16} max={600} step={2} value={st.reelMediaY || 0}
+              <div className="dl-label">Video ratio</div>
+              <div className="chiprow" style={{ margin: 0 }}>
+                {["auto", "16:9", "4:3", "1:1", "4:5", "9:16"].map((r) => (
+                  <button key={r} className={`chipbtn${(st.mediaRatio || "auto") === r ? " on" : ""}`} onClick={() => setStyle({ mediaRatio: r })}>{r === "auto" ? "Auto" : r}</button>
+                ))}
+              </div>
+              <div className="sub">Auto = video r nijer ratio। Onno ratio bechle media lane shei map er hobe — video crop hoye lane fill korbe।</div>
+              <NumSlider label="Frame upor-nich" min={-16} max={reelEff?.max || 600} step={2} value={reelEff?.off || 0}
                 onChange={(v) => setStyle({ reelMediaY: v })} display="px" />
-              <div className="sub">Media frame ta upor-nich sorano jay — canvas e media select kore frame er UPOREr handle ta dhore tan daw, ba ei slider use koro। Pasapashi (X) map onujayi lock thakbe। Frame soraleo headline er upor uthbe na, canvas er baireo jabe na।</div>
+              <div className="sub">Default obosthay frame nije nije majhkhane boshe (upor-niche soman khali jayga)। Sorate chaile canvas e media select kore frame er UPOREr handle ta dhore tan daw, ba ei slider use koro। Pasapashi (X) map onujayi lock thakbe। Frame soraleo headline er upor uthbe na, canvas er baireo jabe na।</div>
             </>)}
           </>)}
 
@@ -2420,6 +2446,17 @@ function EditorInner() {
                   <label>Page name</label>
                   <input type="text" style={{ flex: 1 }} value={st.reelName ?? "The Algorithm AI"}
                     onChange={(e) => setStyle({ reelName: e.target.value })} />
+                </div>
+              )}
+              {isReel && (
+                <div className="field">
+                  <label>Header logo (gol jayga)</label>
+                  <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                    <b>{slide.image2 ? "Logo ache — bodlate tap koro" : "Logo chobi upload koro"}</b>
+                    <br />header er gol jaygay bosbe — khali thakle page er nam er logo dekhabe
+                    <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: "image" })); }} />
+                  </label>
+                  {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Logo shorao</button>}
                 </div>
               )}
               <div className="srow">
@@ -2439,7 +2476,7 @@ function EditorInner() {
                 <NumSlider label="Swipe size" min={18} max={48} step={1} value={st.swipeSize}
                   onChange={(v) => setStyle({ swipeSize: v })} display="px" />
               </>)}
-              {isReel && <div className="sub">Avatar photo Media panel theke upload hoy (Gol media jayga). Size slider diye puro header (avatar + nam + handle) boro/choto hoy.</div>}
+              {isReel && <div className="sub">Header logo ekhanei bodlano jay (upore) — Media panel er Gol media o eki jayga। Size slider diye puro header (logo + nam + handle) boro/choto hoy।</div>}
             </>)}
             {!hasHandle && <div className="sub">{isCardReel ? "Card Reel e Handle Line nai — watermark pabe Media panel e" : "Handle Line sudhu cover template (1 / 2) ar Reel Frame (9) e thake"}</div>}
           </>)}
