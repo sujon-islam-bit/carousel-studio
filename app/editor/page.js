@@ -701,7 +701,7 @@ function EditorInner() {
       // empireFadeH 0). A pill drag may shrink the shadow, never
       // erase the melt.
       const k = cdims.h / 1350;
-      const photoHpx = (d.st0.empirePhotoH ?? 790) * k;
+      const photoHpx = (d.st0.empirePhotoH ?? 1000) * k;
       setStyle({ empireFadeH: Math.round(clamp((photoHpx - pt.y) / k, 120, 900)) });
       return;
     }
@@ -984,7 +984,7 @@ function EditorInner() {
   }
 
   // Empire Card: drag the bottom gradient's top edge (wide pill on the
-  // blend boundary, shown while the photo is selected). dragRef mode
+  // blend boundary, always shown on Empire slides). dragRef mode
   // "empfade" — the move handler maps the pointer's canvas Y to
   // empireFadeH, the same value the "Gradient lomba (fade)" slider edits.
   function onEmpireFadeDown(e) {
@@ -2082,10 +2082,12 @@ function EditorInner() {
   const shadeTop = isCover && (sel === "photo" || sel === "headline")
     ? coverShadeTop(st, measureCover(slide)) : null;
   // Empire Card shadow-edge pills (canvas px, from the shared layout):
-  // the bottom gradient's top edge and the top shadow's bottom edge,
-  // shown while the photo is selected — same wide-pill treatment as
-  // the covers' shade edge.
-  const empireFade = Number(slide.template) === 12 && st.preset === "empire" && sel === "photo"
+  // the bottom gradient's top edge and the top shadow's bottom edge.
+  // ALWAYS visible while an Empire Card slide is being edited — the
+  // owner kept demanding the adjust option and could not find it when
+  // it only appeared with the photo selected (2026-12-10). Same
+  // wide-pill treatment as the covers' shade edge.
+  const empireFade = Number(slide.template) === 12 && st.preset === "empire"
     ? (() => { const L = measureEmpire(slide); return { fadeY: L.photoH - L.fadeH, topY: Math.round((st.empireTopFadeH ?? 220) * L.k) }; })()
     : null;
 
@@ -2278,9 +2280,9 @@ function EditorInner() {
                   onPointerDown={onShadeDown} role="button" aria-label="Kalo shade upor-nich" />
               )}
               {empireFade && (<>
-                <span className="selhandle-wide shade" style={{ top: `${(empireFade.fadeY / cdims.h) * 100}%` }}
+                <span className="selhandle-wide shade emp" style={{ top: `${(empireFade.fadeY / cdims.h) * 100}%` }}
                   onPointerDown={onEmpireFadeDown} role="button" aria-label="Kalo shade upor-nich" />
-                <span className="selhandle-wide shade" style={{ top: `${(empireFade.topY / cdims.h) * 100}%` }}
+                <span className="selhandle-wide shade emp" style={{ top: `${(empireFade.topY / cdims.h) * 100}%` }}
                   onPointerDown={onEmpireTopFadeDown} role="button" aria-label="Uporer shade upor-nich" />
               </>)}
             </div>
@@ -2849,7 +2851,7 @@ function EditorInner() {
                   onChange={(v) => setStyle({ empireAttrX: v })} display="px" />
                 <NumSlider label="Attribution Y" min={-400} max={400} step={2} value={st.empireAttrY || 0}
                   onChange={(v) => setStyle({ empireAttrY: v })} display="px" />
-                <NumSlider label="Photo height (kalo block kotha theke)" min={200} max={1350} step={10} value={st.empirePhotoH ?? 790}
+                <NumSlider label="Photo height (kalo block kotha theke)" min={200} max={1350} step={10} value={st.empirePhotoH ?? 1000}
                   onChange={(v) => setStyle({ empirePhotoH: v })} display="px" />
                 <NumSlider label="Gradient lomba (fade)" min={0} max={900} step={10} value={st.empireFadeH ?? 290}
                   onChange={(v) => setStyle({ empireFadeH: v })} display="px" />
@@ -2859,7 +2861,7 @@ function EditorInner() {
                   onChange={(v) => setStyle({ empireTopFadeH: v })} display="px" />
                 <NumSlider label="Uporer shadow strength" min={0} max={100} step={1} value={st.empireTopShade ?? 55}
                   onChange={(v) => setStyle({ empireTopShade: v })} display="%" />
-                <div className="sub" style={{ marginBottom: 10 }}>Headline er lekha Text panel theke, size + upor-nich oikhan thekei (Headline size / Upor-nich)। Chobi r zoom / X / Y / brightness Photo panel theke। Canvas eo chobi tan diye pan, headline / quote / wordmark / naam tan diye sorano jay — ar chobi select thakle kalo shade er dharer pill tan diye shade lomba / choto kora jay।</div>
+                <div className="sub" style={{ marginBottom: 10 }}>Headline er lekha Text panel theke, size + upor-nich oikhan thekei (Headline size / Upor-nich)। Chobi r zoom / X / Y / brightness Photo panel theke। Canvas eo chobi tan diye pan, headline / quote / wordmark / naam tan diye sorano jay — ar kalo shade er dharer "SHADE" lekha pill ta sobsomoy dekha jay, oita tan diye shade lomba / choto kora jay।</div>
               </>)}
               <div className="srow">
                 <label>Slide size</label>
