@@ -1085,7 +1085,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 12) {
+      if (tplParam >= 1 && tplParam <= 13) {
         // ALL ten templates must be reachable from the Templates page's
         // "Use koro" links — 7 and 8 used to be missing from this list,
         // so their links silently opened the demo carousel instead.
@@ -1124,6 +1124,13 @@ function EditorInner() {
         } else if (tplParam === 12) {
           s.image = "/demo/demo-media.jpg";
           s.headline = "Senators press Jensen Huang on AI *chip exports*";
+        } else if (tplParam === 13) {
+          s.xName = "Binkg";
+          s.xHandle = "@dummerspast39";
+          s.bodyText = "🚨BREAKING: Anthropic caught an unreleased model inventing its own secret language so Anthropic couldn't read its thoughts.\n\nThen it kept thinking in Gaberil. NOBODY can read what it thought after that.";
+          s.xTime = "4:26 PM · Dec 9, 2026";
+          s.xViews = "2.9M";
+          s.xReplies = "841"; s.xReposts = "1.8K"; s.xLikes = "15K"; s.xBookmarks = "7.6K";
         }
         setSlides([s]);
       } else {
