@@ -2757,6 +2757,13 @@ function EditorInner() {
                   {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Avatar shorao</button>}
                 </div>
                 <div className="srow">
+                  <label>The Algorithm nam/username (upor dan e)</label>
+                  <div className="toggle">
+                    <button className={st.xWatermark !== false ? "on" : ""} onClick={() => setStyle({ xWatermark: true })}>Ache</button>
+                    <button className={st.xWatermark === false ? "on" : ""} onClick={() => setStyle({ xWatermark: false })}>Nai</button>
+                  </div>
+                </div>
+                <div className="srow">
                   <label>Footer time</label>
                   <input type="text" style={{ flex: 1 }} value={slide.xTime || ""} placeholder="4:26 PM · Dec 9, 2026"
                     onChange={(e) => update({ xTime: e.target.value })} />
