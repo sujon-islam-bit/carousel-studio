@@ -2705,7 +2705,7 @@ function EditorInner() {
                 <label>Style</label>
                 <div className="toggle">
                   <button className={!st.preset || st.preset === "video" ? "on" : ""} onClick={() => setStyle({ preset: "video", headlineSize: 50 })}>Video Text</button>
-                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit", cardHeader: false })}>X Card</button>
+                  <button className={st.preset === "xcard" ? "on" : ""} onClick={() => setStyle({ preset: "xcard", headlineSize: 64, mediaFit: "fit", cardHeader: true })}>X Card</button>
                   <button className={st.preset === "double" ? "on" : ""} onClick={() => setStyle({ preset: "double", headlineSize: 64 })}>Double Media</button>
                   <button className={st.preset === "dcard" ? "on" : ""} onClick={() => setStyle({ preset: "dcard", mediaFit: "fit", cardHeader: false, cardHeader2: false })}>Double Card</button>
                   <button className={st.preset === "empire" ? "on" : ""} onClick={() => setStyle({ preset: "empire", headlineSize: 90, mediaFit: "crop" })}>Empire Card</button>
@@ -2755,6 +2755,30 @@ function EditorInner() {
                     <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: "image" })); }} />
                   </label>
                   {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Avatar shorao</button>}
+                </div>
+                <div className="srow">
+                  <label>Footer time</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xTime || ""} placeholder="4:26 PM · Dec 9, 2026"
+                    onChange={(e) => update({ xTime: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Views</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xViews || ""} placeholder="2.9M"
+                    onChange={(e) => update({ xViews: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Reply / Repost</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xReplies || ""} placeholder="841"
+                    onChange={(e) => update({ xReplies: e.target.value })} />
+                  <input type="text" style={{ flex: 1 }} value={slide.xReposts || ""} placeholder="1.8K"
+                    onChange={(e) => update({ xReposts: e.target.value })} />
+                </div>
+                <div className="srow">
+                  <label>Like / Bookmark</label>
+                  <input type="text" style={{ flex: 1 }} value={slide.xLikes || ""} placeholder="15K"
+                    onChange={(e) => update({ xLikes: e.target.value })} />
+                  <input type="text" style={{ flex: 1 }} value={slide.xBookmarks || ""} placeholder="7.6K"
+                    onChange={(e) => update({ xBookmarks: e.target.value })} />
                 </div>
                 <div className="sub" style={{ marginBottom: 10 }}>Card er media (chobi ba video) Media panel theke upload koro। Lekha lomba hole card nijei lomba hobe; media na dile text-only card hobe। Headline (Text panel) dile card er baire upor e boshe।</div>
               </>)}
