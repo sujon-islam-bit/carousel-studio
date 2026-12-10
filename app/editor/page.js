@@ -2700,6 +2700,73 @@ function EditorInner() {
                 End card jog koro
               </button>
             </div>
+            {Number(slide.template) === 13 && (<>
+              <div className="srow">
+                <label>Name</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xName || ""} placeholder="Binkg"
+                  onChange={(e) => update({ xName: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Handle</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xHandle || ""} placeholder="@dummerspast39"
+                  onChange={(e) => update({ xHandle: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Verified</label>
+                <div className="toggle">
+                  <button className={st.xVerified !== false ? "on" : ""} onClick={() => setStyle({ xVerified: true })}>Badge ache</button>
+                  <button className={st.xVerified === false ? "on" : ""} onClick={() => setStyle({ xVerified: false })}>Badge nai</button>
+                </div>
+              </div>
+              <div className="field">
+                <label>Post er lekha</label>
+                <textarea rows={6} style={{ width: "100%" }} value={slide.bodyText || ""} placeholder="X post er lekha ta ekhane daw"
+                  onChange={(e) => update({ bodyText: e.target.value })} />
+              </div>
+              <div className="field">
+                <label>Avatar (gol chobi)</label>
+                <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                  <b>{slide.image2 ? "Avatar ache — bodlate tap koro" : "Avatar chobi upload koro"}</b>
+                  <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: "image" })); }} />
+                </label>
+                {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Avatar shorao</button>}
+              </div>
+              <NumSlider label="Text size (0 = auto)" min={0} max={60} step={1} value={st.xTextSize || 0}
+                onChange={(v) => setStyle({ xTextSize: v })} display={(st.xTextSize || 0) === 0 ? "Auto" : ""} />
+              <NumSlider label="Text upor-niche" min={-300} max={300} step={2} value={st.xTextY || 0}
+                onChange={(v) => setStyle({ xTextY: v })} />
+              <div className="srow">
+                <label>The Algorithm nam/username (upor dan e)</label>
+                <div className="toggle">
+                  <button className={st.xWatermark !== false ? "on" : ""} onClick={() => setStyle({ xWatermark: true })}>Ache</button>
+                  <button className={st.xWatermark === false ? "on" : ""} onClick={() => setStyle({ xWatermark: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Footer time</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xTime || ""} placeholder="4:26 PM · Dec 9, 2026"
+                  onChange={(e) => update({ xTime: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Views</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xViews || ""} placeholder="2.9M"
+                  onChange={(e) => update({ xViews: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Reply / Repost</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xReplies || ""} placeholder="841"
+                  onChange={(e) => update({ xReplies: e.target.value })} />
+                <input type="text" style={{ flex: 1 }} value={slide.xReposts || ""} placeholder="1.8K"
+                  onChange={(e) => update({ xReposts: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Like / Bookmark</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xLikes || ""} placeholder="15K"
+                  onChange={(e) => update({ xLikes: e.target.value })} />
+                <input type="text" style={{ flex: 1 }} value={slide.xBookmarks || ""} placeholder="7.6K"
+                  onChange={(e) => update({ xBookmarks: e.target.value })} />
+              </div>
+            </>)}
             {Number(slide.template) === 12 && (<>
               <div className="srow">
                 <label>Style</label>
