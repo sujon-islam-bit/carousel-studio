@@ -356,8 +356,10 @@ async function processJob(job) {
   if (meta.hasAudio) args.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', '160k');
   args.push(
     '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-crf', '20',
+    // ultrafast: on the 1 GB / 2 vCPU box veryfast took ~5 min for an
+    // 81 s reel; ultrafast cuts that hard at a small size cost.
+    '-preset', 'ultrafast',
+    '-crf', '21',
     '-movflags', '+faststart'
   );
   if (duration) args.push('-t', String(duration));

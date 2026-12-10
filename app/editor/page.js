@@ -1797,13 +1797,18 @@ function EditorInner() {
   async function slideFile(i, quality) {
     const s = slides[i];
     if (isVidSlide(s) && dlVideoMode === "video" && typeof window !== "undefined") {
-      // Server first when chosen + eligible; ANY failure quietly falls
-      // back to the phone bake below.
+      // Server chosen + eligible: server ONLY. The phone bake freezes
+      // on long videos (canvas/MediaRecorder stalls on the phone), so
+      // a silent fallback handed the owner a frozen file (2026-12-10).
+      // Retry once, then fail loudly — never bake on the phone unless
+      // the owner explicitly picked Phone.
       if (dlEngine === "server" && serverEligible(s)) {
         try {
           return await serverVideoSlide(s, i);
         } catch (e) {
-          setDlBusy(`Slide ${i + 1} — server hoyni, phone e render hoiteche…`);
+          setDlBusy(`Slide ${i + 1} — server abar try hoiteche…`);
+          serverRef.current = null;
+          return await serverVideoSlide(s, i);
         }
       }
       if (window.MediaRecorder) {
