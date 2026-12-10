@@ -2756,6 +2756,10 @@ function EditorInner() {
                   </label>
                   {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Avatar shorao</button>}
                 </div>
+                <NumSlider label="Text size (0 = auto)" min={0} max={60} step={1} value={st.xTextSize || 0}
+                  onChange={(v) => setStyle({ xTextSize: v })} display={(st.xTextSize || 0) === 0 ? "Auto" : ""} />
+                <NumSlider label="Text upor-niche" min={-300} max={300} step={2} value={st.xTextY || 0}
+                  onChange={(v) => setStyle({ xTextY: v })} />
                 <div className="srow">
                   <label>The Algorithm nam/username (upor dan e)</label>
                   <div className="toggle">
