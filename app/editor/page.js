@@ -1085,7 +1085,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 13) {
+      if (tplParam >= 1 && tplParam <= 14) {
         // ALL ten templates must be reachable from the Templates page's
         // "Use koro" links — 7 and 8 used to be missing from this list,
         // so their links silently opened the demo carousel instead.
@@ -1131,6 +1131,10 @@ function EditorInner() {
           s.xTime = "4:26 PM · Dec 9, 2026";
           s.xViews = "2.9M";
           s.xReplies = "841"; s.xReposts = "1.8K"; s.xLikes = "15K"; s.xBookmarks = "7.6K";
+        } else if (tplParam === 14) {
+          s.headline = "PICK A STORY WITH A MAP AND MONEY";
+          s.subheadline = "Turn on web search. Stories about a place, a price and a twist get the most views.";
+          s.bodyText = "I run a faceless page with 60 second map stories. Use web search to find 10 true stories where a place and a price tell the whole story, like the US buying Alaska for $7.2 million. For each one give me the year, the place, the price and the twist. Pick the best one and write the script as 12 beats. Each beat: one caption under 6 words, what the map shows and how many seconds it stays. Check every date and number.";
         }
         setSlides([s]);
       } else {
@@ -2081,7 +2085,7 @@ function EditorInner() {
     const centred = reelMediaTop(L, mh) - (L.headBottom + 24);
     return { off: (st.reelMediaY || 0) || centred, max: Math.max(600, 1920 - 8 - mh - (L.headBottom + 24)) };
   })() : null;
-  const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12].includes(Number(slide.template));
+  const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14].includes(Number(slide.template));
   const dlRefSlide = dlSel.size ? slides[Math.min(...dlSel)] : slide;
   const dlDims = canvasSize(dlRefSlide?.template, dlRefSlide ? styleOf(dlRefSlide) : undefined);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
@@ -2712,6 +2716,96 @@ function EditorInner() {
                 End card jog koro
               </button>
             </div>
+            {Number(slide.template) === 14 && (<>
+              <div className="sub" style={{ marginBottom: 10 }}>Prompt Slide er prottekta jinish ekhan thekei bodlano jay. Text boro korle line nijei bhenge bosbe ar dorkar hole size nijei choto hoye jabe — card er baire jabe na।</div>
+              <div className="srow">
+                <label>Slide number</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psNum || ""} placeholder="02/09"
+                  onChange={(e) => update({ psNum: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.psNumShow !== false ? "on" : ""} onClick={() => setStyle({ psNumShow: true })}>Ache</button>
+                  <button className={st.psNumShow === false ? "on" : ""} onClick={() => setStyle({ psNumShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Label (nil lekha)</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psLabel || ""} placeholder="PROMPT 1/7 · THE STORY"
+                  onChange={(e) => update({ psLabel: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.psLabelShow !== false ? "on" : ""} onClick={() => setStyle({ psLabelShow: true })}>Ache</button>
+                  <button className={st.psLabelShow === false ? "on" : ""} onClick={() => setStyle({ psLabelShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="field">
+                <label>Headline</label>
+                <textarea rows={2} style={{ width: "100%" }} value={slide.headline || ""} placeholder="PICK A STORY WITH A MAP AND MONEY"
+                  onChange={(e) => update({ headline: e.target.value })} />
+              </div>
+              <NumSlider label="Headline size" min={30} max={110} step={2} value={st.headlineSize || 66}
+                onChange={(v) => setStyle({ headlineSize: v })} display="px" />
+              <div className="field">
+                <label>Sub-line (headline er niche)</label>
+                <textarea rows={2} style={{ width: "100%" }} value={slide.subheadline || ""} placeholder="Turn on web search…"
+                  onChange={(e) => update({ subheadline: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Card label</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psCardLabel || ""} placeholder="prompt.md"
+                  onChange={(e) => update({ psCardLabel: e.target.value })} />
+              </div>
+              <div className="field">
+                <label>Prompt lekha (card er vitore) — [bracket] er ongsho nil hobe</label>
+                <textarea rows={7} style={{ width: "100%" }} value={slide.bodyText || ""} placeholder="Prompt ta ekhane daw, faka jayga [topic] evabe likho"
+                  onChange={(e) => update({ bodyText: e.target.value })} />
+              </div>
+              <NumSlider label="Prompt text size (0 = auto)" min={0} max={56} step={1} value={st.psPromptSize || 0}
+                onChange={(v) => setStyle({ psPromptSize: v })} display={(st.psPromptSize || 0) === 0 ? "Auto" : "px"} />
+              <div className="srow">
+                <label>Nicher logo + nam</label>
+                <div className="toggle">
+                  <button className={st.psFooterShow !== false ? "on" : ""} onClick={() => setStyle({ psFooterShow: true })}>Ache</button>
+                  <button className={st.psFooterShow === false ? "on" : ""} onClick={() => setStyle({ psFooterShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Footer nam</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psFooterName ?? ""} placeholder="The Algorithm AI · "
+                  onChange={(e) => update({ psFooterName: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Footer nil lekha</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psFooterAccent ?? ""} placeholder="more in the newsletter"
+                  onChange={(e) => update({ psFooterAccent: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Save lekha (dan dike)</label>
+                <input type="text" style={{ flex: 1 }} value={slide.psSave || ""} placeholder="Save this"
+                  onChange={(e) => update({ psSave: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.psSaveShow !== false ? "on" : ""} onClick={() => setStyle({ psSaveShow: true })}>Ache</button>
+                  <button className={st.psSaveShow === false ? "on" : ""} onClick={() => setStyle({ psSaveShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Background rong</label>
+                <input type="color" value={st.bgColor || "#333333"}
+                  onChange={(e) => setStyle({ bgColor: e.target.value })} />
+                <HexInput value={st.bgColor || "#333333"} onCommit={(v) => setStyle({ bgColor: v })} />
+              </div>
+              <div className="srow">
+                <label>Accent rong (label + nil ongsho)</label>
+                <input type="color" value={st.accentCustom || "#4D8DFF"}
+                  onChange={(e) => setStyle({ accentCustom: e.target.value })} />
+                <HexInput value={st.accentCustom || "#4D8DFF"} onCommit={(v) => setStyle({ accentCustom: v })} />
+              </div>
+              <div className="srow">
+                <label>Background grain</label>
+                <div className="toggle">
+                  <button className={st.psGrain !== false ? "on" : ""} onClick={() => setStyle({ psGrain: true })}>Ache</button>
+                  <button className={st.psGrain === false ? "on" : ""} onClick={() => setStyle({ psGrain: false })}>Nai</button>
+                </div>
+              </div>
+            </>)}
             {Number(slide.template) === 13 && (<>
               <div className="srow">
                 <label>Name</label>
