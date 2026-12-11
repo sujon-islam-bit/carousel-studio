@@ -301,6 +301,8 @@ async function processJob(job) {
   const saturation = num(spec.saturation, 1);
   const contrast = num(spec.contrast, 1);
   const flipX = !!spec.flipX;
+  const offX = num(spec.offX, 0); // free finger-pan offset px (coverDraw imgOffX/Y)
+  const offY = num(spec.offY, 0);
 
   const meta = await probe(job.videoPath);
   const { iw, ih } = meta;
@@ -318,8 +320,9 @@ async function processJob(job) {
   const s = (spec.fit === 'contain' ? Math.min(rw / iw, rh / ih) : Math.max(rw / iw, rh / ih)) * zoom;
   const dw = Math.max(2, 2 * Math.round((iw * s) / 2));
   const dh = Math.max(2, 2 * Math.round((ih * s) / 2));
-  const ox = Math.round(-(dw - rw) * fx);
-  const oy = Math.round(-(dh - rh) * fy);
+  const contain = spec.fit === 'contain';
+  const ox = Math.round((contain ? (rw - dw) / 2 : -(dw - rw) * fx) + offX);
+  const oy = Math.round((contain ? (rh - dh) / 2 : -(dh - rh) * fy) + offY);
   const px = Math.round(rx);
   const py = Math.round(ry);
   const layerW = Math.max(2, Math.round(rw));
@@ -336,10 +339,23 @@ async function processJob(job) {
   const colorArgs = `color=c=black@0.0:s=${cw}x${ch}:r=${fps}` + (duration ? `:d=${duration}` : '');
   const layerArgs = `color=c=black@0.0:s=${layerW}x${layerH}:r=${fps}` + (duration ? `:d=${duration}` : '');
 
+  // Blurred backdrop when panned past the crop (mirrors coverDraw):
+  // same video cover-scaled 1.18x, blurred + darkened, under the main.
+  const bs = Math.max(rw / iw, rh / ih) * 1.18;
+  const bw = Math.max(2, 2 * Math.round((iw * bs) / 2));
+  const bh = Math.max(2, 2 * Math.round((ih * bs) / 2));
+  const bx = Math.round(-(bw - rw) / 2);
+  const by = Math.round(-(bh - rh) / 2);
+  const backdrop = (offX || offY) && !contain
+    ? `[0:v]scale=${bw}:${bh}:flags=lanczos,fps=${fps},gblur=sigma=24,eq=brightness=-0.45:saturation=1.1,format=rgba,setpts=PTS-STARTPTS[bg];` +
+      `[layer][bg]overlay=${bx}:${by}:shortest=0[laybg];`
+    : '';
+  const layerLabel = backdrop ? 'laybg' : 'layer';
   const filter =
     `[0:v]${vFilters.join(',')}[vid];` +
     `[3:v]format=rgba,setpts=PTS-STARTPTS[layer];` +
-    `[layer][vid]overlay=${ox}:${oy}:shortest=0[win];` +
+    backdrop +
+    `[${layerLabel}][vid]overlay=${ox}:${oy}:shortest=0[win];` +
     `[2:v]format=rgba,setpts=PTS-STARTPTS[base];` +
     `[base][win]overlay=${px}:${py}:shortest=0[mid];` +
     `[mid][1:v]overlay=0:0,format=yuv420p[outv]`;

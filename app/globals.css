@@ -196,11 +196,14 @@ input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%
    below the box is outside the canvas/stage (clipped, and the slide-dots
    button lives there), so a floating handle would be unhittable. */
 .selhandle-rot{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid #6C3CE9;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 2px 8px rgba(20,10,60,.25);z-index:4}
-.selhandle-wide{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);width:66px;height:30px;border-radius:99px;background:#fff;border:2px solid #6C3CE9;pointer-events:auto;cursor:ns-resize;touch-action:none;box-shadow:0 2px 8px rgba(20,10,60,.25);z-index:4}
-.selhandle-wide.top{top:-15px;bottom:auto}
-.selhandle-wide.shade{bottom:auto;transform:translate(-50%,-50%);z-index:5}
-.selhandle-wide.shade.emp::before{content:"SHADE ↕";position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:9px;font-weight:700;letter-spacing:.06em;color:#6C3CE9;background:#fff;border:1.5px solid #6C3CE9;border-radius:99px;padding:1px 7px;white-space:nowrap;pointer-events:none}
-.selhandle-wide::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:4px;margin:-2px 0 0 -13px;border-radius:99px;background:#6C3CE9}
+.selhandle-wide{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);width:48px;height:22px;border-radius:99px;background:rgba(255,255,255,.92);border:2px solid #6C3CE9;pointer-events:auto;cursor:ns-resize;touch-action:none;box-shadow:0 2px 8px rgba(20,10,60,.25);z-index:4}
+.selhandle-wide.top{top:-11px;bottom:auto}
+/* Shade pill: SMALL and parked at the right EDGE — the old 66px pill sat
+   centre-frame over the subject's face and swallowed photo drags
+   (owner video, 2026-12-11). Photo drags anywhere else pan the photo. */
+.selhandle-wide.shade{bottom:auto;left:auto;right:6px;width:38px;height:20px;transform:translateY(-50%);z-index:5;opacity:.92}
+.selhandle-wide.shade.emp::before{content:"SHADE ↕";position:absolute;right:0;top:-17px;font-size:9px;font-weight:700;letter-spacing:.06em;color:#6C3CE9;background:#fff;border:1.5px solid #6C3CE9;border-radius:99px;padding:1px 7px;white-space:nowrap;pointer-events:none}
+.selhandle-wide::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:4px;margin:-2px 0 0 -10px;border-radius:99px;background:#6C3CE9}
 .selhandle.tl{left:-19px;top:-19px;right:auto;bottom:auto}
 .selhandle.tr{top:-19px;bottom:auto}
 .selhandle.bl{left:-19px;right:auto}

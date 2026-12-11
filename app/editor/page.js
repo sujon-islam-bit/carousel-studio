@@ -279,6 +279,8 @@ function EditorInner() {
   const dragRef = useRef(null);
   const tapRef = useRef(null);
   const swipeRef = useRef(null);
+  const pointersRef = useRef(new Map()); // active pointers on canvas (pinch)
+  const pinchRef = useRef(null); // { dist0, zoom0 } while two fingers zoom the photo
   const dimsRef = useRef(null);
   useEffect(() => { setSel(null); }, [current]);
   useEffect(() => {
@@ -621,38 +623,44 @@ function EditorInner() {
 
   function onCvDown(e) {
     if (!slide) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Two fingers on the photo = pinch zoom (owner: adjust by hand).
+    if (pointersRef.current.size === 2 && (sel === "photo" || hitTest(...Object.values(toCanvasPt(e))) === "photo")) {
+      const [a, b] = [...pointersRef.current.values()];
+      pinchRef.current = { dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom0: styleOf(slide).imgZoom || 1 };
+      dragRef.current = null;
+      tapRef.current = null;
+      swipeRef.current = null;
+      setSel("photo");
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
     const pt = toCanvasPt(e);
     const hit = hitTest(pt.x, pt.y);
     const t0 = Number(slide.template);
-    // Background-tap deselect: on covers (1/2) the photo fills the whole
-    // canvas and on the End Card (7) it fills the top strip, so a tap that
-    // hits ONLY the photo is the "empty canvas" tap. When something is
-    // selected, don't switch selection or start a photo drag yet — arm a
-    // tap candidate and decide at pointer-up (a real drag still moves the
-    // photo when IT is selected, or swipes slides when it isn't).
-    if (hit === "photo" && sel && (t0 === 1 || t0 === 2 || t0 === 7 || t0 === 9 || t0 === 10 || t0 === 11 || t0 === 12)) {
-      if (sel !== "photo") {
-        // Background tap with another element selected: clear the
-        // selection IMMEDIATELY, on pointer-down. (The old up-based check
-        // measured drift in CANVAS px — 14 canvas px is only ~4 screen px
-        // at phone scale, so every real fingertip tap "moved too much"
-        // and the selection never cleared on Sujon's phone, while
-        // pixel-perfect test taps passed.) The gesture may continue as a
-        // slide swipe; it just no longer drags anything.
-        setSel(null);
-        tapRef.current = null;
-        dragRef.current = null;
-        swipeRef.current = { x: pt.x, y: pt.y, fired: false };
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-        return;
-      }
-      // Photo already selected: fall through to the normal photo drag; a
-      // clean tap (no real movement) toggles the selection off in onCvUp.
-      // tapRef carries CLIENT coords — the tap check is in screen px.
-      tapRef.current = { x: pt.x, y: pt.y, cx: e.clientX, cy: e.clientY };
-    } else {
-      tapRef.current = null;
+    const photoTpl = [1, 2, 7, 9, 10, 11, 12].includes(t0);
+    // Finger on the photo = drag the photo, ANYWHERE on it (owner order
+    // 2026-12-11: "sobi hat diye adjust, upore niche namate parbo").
+    // - Photo already selected: even over the headline/handle bands a
+    //   DRAG pans the photo; a clean TAP there still selects that element.
+    // - Another element selected: the drag pans the photo immediately
+    //   (the old code cleared the selection and ate the whole gesture);
+    //   a clean tap still just deselects, as before.
+    // - Nothing selected: select + pan in the same gesture, and do NOT
+    //   yank the full-height Media sheet over the canvas mid-adjust.
+    if (photoTpl && (hit === "photo" || (sel === "photo" && (hit === "headline" || hit === "handle")))) {
+      tapRef.current = { x: pt.x, y: pt.y, cx: e.clientX, cy: e.clientY, hit, prevSel: sel };
+      swipeRef.current = null;
+      setSel("photo");
+      const st = styleOf(slide);
+      dragRef.current = {
+        el: "photo", mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox("photo"),
+        size0: headSizeOf(slide), headB: null, el0: null,
+      };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      return;
     }
+    tapRef.current = null;
     setSel(hit);
     if (hit && hit !== sel) {
       const p = panelForSel(hit);
@@ -667,7 +675,6 @@ function EditorInner() {
     }
     swipeRef.current = null;
     const st = styleOf(slide);
-    const t = Number(slide.template);
     dragRef.current = {
       el: hit, mode: "move", sx: pt.x, sy: pt.y, st0: { ...st }, box0: elBox(hit),
       size0: headSizeOf(slide),
@@ -678,6 +685,13 @@ function EditorInner() {
   }
 
   function onCvMove(e) {
+    if (pointersRef.current.has(e.pointerId)) pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchRef.current && pointersRef.current.size >= 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      setStyle({ imgZoom: Math.round(clamp(pinchRef.current.zoom0 * (dist / pinchRef.current.dist0), 1, 2.5) * 100) / 100 });
+      return;
+    }
     const pt = toCanvasPt(e);
     const sw = swipeRef.current;
     if (sw && !dragRef.current && slide) {
@@ -844,11 +858,26 @@ function EditorInner() {
         : tt === 9 || tt === 10 || tt === 12 ? (d.box0?.h || 860) : 1350;
       const fw = tt === 9 ? 1022 : tt === 10 || tt === 12 ? (d.box0?.w || 1002) : 1080;
       const sc = Math.max(fw / dims.w, fh / dims.h) * (s0.imgZoom || 1);
-      const ow = dims.w * sc - fw, oh = dims.h * sc - fh;
-      const patch = {};
-      if (ow > 1) patch.imgX = Math.round(clamp(s0.imgX - (dx / ow) * 100, 0, 100) * 10) / 10;
-      if (oh > 1) patch.imgY = Math.round(clamp(s0.imgY - (dy / oh) * 100, 0, 100) * 10) / 10;
-      if (Object.keys(patch).length) setStyle(patch);
+      const ow = Math.max(0, dims.w * sc - fw), oh = Math.max(0, dims.h * sc - fh);
+      // 1:1 finger follow in drawn-offset space. Inside the cover crop
+      // the offset maps to the focal % (imgX/imgY) as before; past the
+      // crop — including axes with ZERO overflow, where the old code
+      // silently did nothing and a landscape cover photo could never
+      // move up/down — the excess becomes the free pan offset
+      // (imgOffX/Y, blurred backdrop fill in coverDraw). Clamped to
+      // 45% of the frame so the photo can't be lost off-canvas.
+      const axis = (overflow, focal, off, delta, frame) => {
+        const cur = -overflow * ((focal ?? 50) / 100) + (off || 0);
+        const want = clamp(cur + delta, -overflow - frame * 0.45, frame * 0.45);
+        const inCrop = clamp(want, -overflow, 0);
+        return {
+          focal: overflow > 1 ? Math.round((-inCrop / overflow) * 1000) / 10 : (focal ?? 50),
+          off: Math.round(want - inCrop),
+        };
+      };
+      const ax = axis(ow, s0.imgX, s0.imgOffX, dx, fw);
+      const ay = axis(oh, s0.imgY, s0.imgOffY, dy, fh);
+      setStyle({ imgX: ax.focal, imgOffX: ax.off, imgY: ay.focal, imgOffY: ay.off });
     } else if (d.el === "headline") {
       // Bounds computed at drag start (headBounds): the block stays fully
       // on-canvas horizontally and vertically on every template, matching
@@ -896,18 +925,31 @@ function EditorInner() {
   }
 
   function onCvUp(e) {
+    if (e && e.pointerId !== undefined) pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
     const tap = tapRef.current;
     tapRef.current = null;
     if (tap && sel) {
-      // It only counts as a deselect tap if the pointer barely moved —
-      // a drag (photo move / slide swipe) keeps the selection. Measured
-      // in SCREEN px: canvas px made the threshold scale with the zoomed
-      // -out phone canvas (~4 screen px) and real taps never qualified.
+      // Clean tap (screen px — canvas px made the threshold ~4 screen px
+      // at phone scale and real taps never qualified) vs a real drag:
+      // - tap on headline/handle while photo selected -> select it
+      // - tap on photo with another element previously selected -> deselect
+      // - tap on photo with photo already selected -> deselect
+      // - tap that selected the photo from nothing -> keep it selected
+      // A drag keeps the photo selected and moved.
       let isTap = true;
       if (e && typeof e.clientX === "number" && typeof tap.cx === "number") {
         isTap = Math.hypot(e.clientX - tap.cx, e.clientY - tap.cy) < 12;
       }
-      if (isTap) setSel(null);
+      if (isTap) {
+        if (tap.hit && tap.hit !== "photo") {
+          setSel(tap.hit);
+          const p = panelForSel(tap.hit);
+          if (p) { setCat(p); setSheetH(86); }
+        } else if (tap.prevSel) {
+          setSel(null);
+        }
+      }
     }
     dragRef.current = null;
     swipeRef.current = null;
@@ -1677,6 +1719,8 @@ function EditorInner() {
       zoom: st.imgZoom || 1,
       fx: (st.imgX ?? 50) / 100,
       fy: (st.imgY ?? 50) / 100,
+      offX: st.imgOffX || 0,
+      offY: st.imgOffY || 0,
       brightness: st.brightness ?? 1,
       saturation: st.saturation ?? 1,
       contrast: st.contrast ?? 1,
@@ -2261,7 +2305,7 @@ function EditorInner() {
                       <button onClick={duplicateSub}>Copy sub</button>
                     )}
                     {sel === "photo" && (<>
-                      <button onClick={() => setStyle({ imgX: 50, imgY: 50 })}>Reset position</button>
+                      <button onClick={() => setStyle({ imgX: 50, imgY: 50, imgOffX: 0, imgOffY: 0 })}>Reset position</button>
                       <button onClick={() => openQuickUpload("main")}>Upload</button>
                     </>)}
                     {sel === "headline" && <button onClick={() => setStyle({ headlineX: 0, headlineY: 0 })}>Reset position</button>}
