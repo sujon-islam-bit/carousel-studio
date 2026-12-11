@@ -7,6 +7,26 @@ import { renderSlide, paintReelMediaFrame, paintCardMediaFrame, ensureFonts, mea
 import { makeZip, canvasToBytes } from "@/lib/zip";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// Template 15 Quote Card profile (name/username/bio/photo) is PERSISTENT:
+// once Sujon replaces a field in the editor it is saved to localStorage
+// and pre-filled every time the template opens — he never re-enters it
+// (owner order 2026-12-11).
+const QC_PROFILE_KEY = "quotecard-profile-v1";
+function loadQcProfile() {
+  try { return JSON.parse(localStorage.getItem(QC_PROFILE_KEY) || "null") || {}; } catch { return {}; }
+}
+function saveQcProfile(patch) {
+  try { localStorage.setItem(QC_PROFILE_KEY, JSON.stringify({ ...loadQcProfile(), ...patch })); } catch {}
+}
+function applyQcProfile(slide) {
+  const p = loadQcProfile();
+  if (p.name) slide.xName = p.name;
+  if (p.handle) slide.xHandle = p.handle;
+  if (p.bio != null) slide.qcBio = p.bio;
+  if (p.photo) slide.image2 = p.photo;
+  return slide;
+}
 const ELNAMES = { photo: "Photo", headline: "Headline", handle: "Handle Line", inset: "Gol Chobi", card: "Media Card", body: "Body Text", cta: "CTA", watermark: "Watermark", quote: "Quote Mark", wordmark: "Wordmark", attribution: "Attribution" };
 
 function Thumb({ slide, accent, active, onClick, menuOpen, onMenuToggle, onDup, onDel, onDownloadOne, n, card = false, onMoveLeft, onMoveRight }) {
@@ -1085,7 +1105,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 14) {
+      if (tplParam >= 1 && tplParam <= 15) {
         // ALL ten templates must be reachable from the Templates page's
         // "Use koro" links — 7 and 8 used to be missing from this list,
         // so their links silently opened the demo carousel instead.
@@ -1131,6 +1151,9 @@ function EditorInner() {
           s.xTime = "4:26 PM · Dec 9, 2026";
           s.xViews = "2.9M";
           s.xReplies = "841"; s.xReposts = "1.8K"; s.xLikes = "15K"; s.xBookmarks = "7.6K";
+        } else if (tplParam === 15) {
+          applyQcProfile(s);
+          s.bodyText = "You don't need to be an expert to post about AI.\n\nPost what you learned today.\n\nIn six months, your old posts become proof that you were building while everyone else was waiting to feel ready.";
         } else if (tplParam === 14) {
           s.headline = "PICK A STORY WITH A MAP AND MONEY";
           s.subheadline = "Turn on web search. Stories about a place, a price and a twist get the most views.";
@@ -2335,7 +2358,18 @@ function EditorInner() {
             <div className="tplgrid">
               {TEMPLATES.map((t) => (
                 <button key={t.id} className={`tplcard${Number(slide.template) === t.id ? " on" : ""}`}
-                  onClick={() => update({ template: t.id })}>
+                  onClick={() => {
+                    if (t.id === 15) {
+                      const p = loadQcProfile();
+                      update({
+                        template: 15,
+                        xName: p.name || slide.xName || "Md Sujon Islam",
+                        xHandle: p.handle || slide.xHandle || "@sujonnext",
+                        qcBio: p.bio ?? slide.qcBio ?? "",
+                        image2: p.photo || slide.image2 || "/demo/quotecard-avatar.jpg",
+                      });
+                    } else update({ template: t.id });
+                  }}>
                   <img src={t.thumb} alt="" />
                   <span>{t.name}</span>
                 </button>
@@ -2716,6 +2750,55 @@ function EditorInner() {
                 End card jog koro
               </button>
             </div>
+            {Number(slide.template) === 15 && (<>
+              <div className="sub" style={{ marginBottom: 10 }}>Quote Card — Dan Koe style. Nam, username, bio ar photo ekbar bodlale save hoye thakbe, porer bar nije nijei ashbe. Bio khali rakhle dekhabe na।</div>
+              <div className="field">
+                <label>Profile photo (gol chobi)</label>
+                <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                  <b>{slide.image2 ? "Photo ache — bodlate tap koro" : "Photo upload koro"}</b>
+                  <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => { update({ image2: d, mediaType2: "image" }); saveQcProfile({ photo: d }); }); }} />
+                </label>
+              </div>
+              <div className="srow">
+                <label>Nam</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xName || ""} placeholder="Md Sujon Islam"
+                  onChange={(e) => { update({ xName: e.target.value }); saveQcProfile({ name: e.target.value }); }} />
+              </div>
+              <div className="srow">
+                <label>Username</label>
+                <input type="text" style={{ flex: 1 }} value={slide.xHandle || ""} placeholder="@sujonnext"
+                  onChange={(e) => { update({ xHandle: e.target.value }); saveQcProfile({ handle: e.target.value }); }} />
+              </div>
+              <div className="field">
+                <label>Bio (khali rakhle dekhabe na)</label>
+                <textarea rows={2} style={{ width: "100%" }} value={slide.qcBio || ""} placeholder="Bio likhle username er niche ashbe"
+                  onChange={(e) => { update({ qcBio: e.target.value }); saveQcProfile({ bio: e.target.value }); }} />
+              </div>
+              <div className="srow">
+                <label>Blue tick</label>
+                <div className="toggle">
+                  <button className={st.xVerified !== false ? "on" : ""} onClick={() => setStyle({ xVerified: true })}>Ache</button>
+                  <button className={st.xVerified === false ? "on" : ""} onClick={() => setStyle({ xVerified: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="field">
+                <label>Post er lekha</label>
+                <textarea rows={7} style={{ width: "100%" }} value={slide.bodyText || ""} placeholder="Quote card er lekha ta ekhane daw"
+                  onChange={(e) => update({ bodyText: e.target.value })} />
+              </div>
+              <NumSlider label="Text size (0 = auto)" min={0} max={90} step={1} value={st.qcTextSize || 0}
+                onChange={(v) => setStyle({ qcTextSize: v })} display={(st.qcTextSize || 0) === 0 ? "Auto" : "px"} />
+              <NumSlider label="Line spacing" min={1.05} max={1.7} step={0.01} value={st.qcLineHeight ?? 1.26}
+                onChange={(v) => setStyle({ qcLineHeight: v })} />
+              <NumSlider label="Text upor-niche" min={-200} max={400} step={2} value={st.qcTextY || 0}
+                onChange={(v) => setStyle({ qcTextY: v })} display="px" />
+              <div className="srow">
+                <label>Background rong</label>
+                <input type="color" value={st.qcBg || "#0B0F12"}
+                  onChange={(e) => setStyle({ qcBg: e.target.value })} />
+                <HexInput value={st.qcBg || "#0B0F12"} onCommit={(v) => setStyle({ qcBg: v })} />
+              </div>
+            </>)}
             {Number(slide.template) === 14 && (<>
               <div className="sub" style={{ marginBottom: 10 }}>Prompt Slide er prottekta jinish ekhan thekei bodlano jay. Text boro korle line nijei bhenge bosbe ar dorkar hole size nijei choto hoye jabe — card er baire jabe na।</div>
               <div className="srow">

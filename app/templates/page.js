@@ -13,13 +13,18 @@ const DESC = {
   8: "Photo + niche lekha — simple post",
   9: "Reel er frame (9:16) — Tech Skills style: header + headline + clip",
   10: "Reel (9:16) — kalo frame, gol card e clip + watermark (Energise Motiv style)",
+  11: "Video carousel — upor e video, niche headline band",
+  12: "Video Text — lock kora video frame + preset (X Card / Empire)",
+  13: "Evolving X Post — full-slide X post card",
+  14: "Prompt Slide — label + headline + prompt.md box",
+  15: "Quote Card — LinkedIn personal, Dan Koe style (photo + nam + blue tick)",
 };
 
 export default function TemplatesPage() {
   return (
     <Shell>
       <h1>Templates</h1>
-      <div className="sub">10 ta template — prottekta alada kaj er। Ekta beche Editor e khule jabe।</div>
+      <div className="sub">15 ta template — prottekta alada kaj er। Ekta beche Editor e khule jabe।</div>
       <div style={{ height: 18 }} />
       <div className="grid">
         {TEMPLATES.map((t) => (
