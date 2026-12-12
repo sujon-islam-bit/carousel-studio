@@ -37,6 +37,9 @@ export default function Shell({ children }) {
           <a href="/slide-templates.html">
             <span className="ico">▨</span> Slide Templates
           </a>
+          <a href="https://newsletter.thealgorithmai.com/panel.html" target="_blank" rel="noreferrer">
+            <span className="ico">✉</span> Newsletter Settings
+          </a>
           <a href="#">
             <span className="ico">⚙</span> Settings
           </a>
@@ -57,6 +60,10 @@ export default function Shell({ children }) {
         <a href="/slide-templates.html">
           <span className="ico">▨</span>
           Slides
+        </a>
+        <a href="https://newsletter.thealgorithmai.com/panel.html" target="_blank" rel="noreferrer">
+          <span className="ico">✉</span>
+          Newsletter
         </a>
       </nav>
     </>
