@@ -2966,6 +2966,8 @@ function EditorInner() {
                 <textarea rows={2} style={{ width: "100%" }} value={slide.headline || ""} placeholder="PICK A STORY WITH A MAP AND MONEY"
                   onChange={(e) => update({ headline: e.target.value })} />
               </div>
+              <NumSlider label="Puro block upor-niche" min={-300} max={300} step={2} value={st.psOffsetY || 0}
+                onChange={(v) => setStyle({ psOffsetY: v })} display="px" />
               <NumSlider label="Headline size" min={30} max={110} step={2} value={st.headlineSize || 66}
                 onChange={(v) => setStyle({ headlineSize: v })} display="px" />
               <div className="field">
