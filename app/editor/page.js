@@ -2977,6 +2977,8 @@ function EditorInner() {
                 <textarea rows={2} style={{ width: "100%" }} value={slide.subheadline || ""} placeholder="Turn on web search…"
                   onChange={(e) => update({ subheadline: e.target.value })} />
               </div>
+              <NumSlider label="Sub-line size" min={24} max={70} step={1} value={st.psSubSize || 40}
+                onChange={(v) => setStyle({ psSubSize: v })} display="px" />
               <div className="srow">
                 <label>Card label</label>
                 <input type="text" style={{ flex: 1 }} value={slide.psCardLabel || ""} placeholder="prompt.md"
