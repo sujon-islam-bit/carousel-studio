@@ -1147,7 +1147,7 @@ function EditorInner() {
           return;
         }
       }
-      if (tplParam >= 1 && tplParam <= 15) {
+      if (tplParam >= 1 && tplParam <= 16) {
         // ALL ten templates must be reachable from the Templates page's
         // "Use koro" links — 7 and 8 used to be missing from this list,
         // so their links silently opened the demo carousel instead.
@@ -1196,6 +1196,9 @@ function EditorInner() {
         } else if (tplParam === 15) {
           applyQcProfile(s);
           s.bodyText = "You don't need to be an expert to post about AI.\n\nPost what you learned today.\n\nIn six months, your old posts become proof that you were building while everyone else was waiting to feel ready.";
+        } else if (tplParam === 16) {
+          s.image = "/demo/demo-cover.jpg";
+          s.headline = "Claude can now draw history cartoons with one skill. One page got 8M views. Brands pay $500 for one video.";
         } else if (tplParam === 14) {
           s.headline = "PICK A STORY WITH A MAP AND MONEY";
           s.subheadline = "Turn on web search. Stories about a place, a price and a twist get the most views.";
@@ -1657,7 +1660,7 @@ function EditorInner() {
   // the phone bake), and the template must expose a media window.
   function serverEligible(s) {
     if (dlScale !== 1) return false;
-    if (![1, 2, 3, 4, 5, 7, 9, 10, 11, 12].includes(Number(s?.template))) return false;
+    if (![1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 16].includes(Number(s?.template))) return false;
     if (s.mediaType2 === "video" && s.image2) return false;
     if (Number(s.template) === 12 && styleOf(s).preset === "dcard" && s.mediaType4 === "video" && s.image4) return false;
     if ((s.elements || []).some((e) => e.kind === "image" && e.mediaType === "video" && e.src)) return false;
@@ -2152,7 +2155,7 @@ function EditorInner() {
     const centred = reelMediaTop(L, mh) - (L.headBottom + 24);
     return { off: (st.reelMediaY || 0) || centred, max: Math.max(600, 1920 - 8 - mh - (L.headBottom + 24)) };
   })() : null;
-  const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14].includes(Number(slide.template));
+  const isInner = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16].includes(Number(slide.template));
   const dlRefSlide = dlSel.size ? slides[Math.min(...dlSel)] : slide;
   const dlDims = canvasSize(dlRefSlide?.template, dlRefSlide ? styleOf(dlRefSlide) : undefined);
   const catLabel = CATS.find((c) => c.id === cat)?.label || "";
@@ -2794,6 +2797,101 @@ function EditorInner() {
                 End card jog koro
               </button>
             </div>
+            {Number(slide.template) === 16 && (<>
+              <div className="sub" style={{ marginBottom: 10 }}>Video Cover er prottekta jinish ekhan thekei bodlano jay — video/image, badge logo, lekha, rong sob. Headline boro korle line nijei bhenge bosbe ar dorkar hole size nijei choto hoye jabe।</div>
+              <div className="srow">
+                <label>Slide number</label>
+                <input type="text" style={{ flex: 1 }} value={slide.vcNum || ""} placeholder="01/09"
+                  onChange={(e) => update({ vcNum: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.vcNumShow !== false ? "on" : ""} onClick={() => setStyle({ vcNumShow: true })}>Ache</button>
+                  <button className={st.vcNumShow === false ? "on" : ""} onClick={() => setStyle({ vcNumShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="field">
+                <label>Headline</label>
+                <textarea rows={3} style={{ width: "100%" }} value={slide.headline || ""} placeholder="Claude can now draw history cartoons with one skill…"
+                  onChange={(e) => update({ headline: e.target.value })} />
+              </div>
+              <NumSlider label="Headline size" min={28} max={90} step={2} value={st.headlineSize || 54}
+                onChange={(v) => setStyle({ headlineSize: v })} display="px" />
+              <div className="srow">
+                <label>Accent line (nil lekha)</label>
+                <input type="text" style={{ flex: 1 }} value={slide.vcAccent || ""} placeholder="Steal the skill →"
+                  onChange={(e) => update({ vcAccent: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.vcAccentShow !== false ? "on" : ""} onClick={() => setStyle({ vcAccentShow: true })}>Ache</button>
+                  <button className={st.vcAccentShow === false ? "on" : ""} onClick={() => setStyle({ vcAccentShow: false })}>Nai</button>
+                </div>
+              </div>
+              <NumSlider label="Accent line size" min={24} max={80} step={2} value={st.vcAccentSize || 50}
+                onChange={(v) => setStyle({ vcAccentSize: v })} display="px" />
+              <div className="srow">
+                <label>Badge logo (video r upor dan dike)</label>
+                <div className="toggle">
+                  <button className={st.vcBadgeShow !== false ? "on" : ""} onClick={() => setStyle({ vcBadgeShow: true })}>Ache</button>
+                  <button className={st.vcBadgeShow === false ? "on" : ""} onClick={() => setStyle({ vcBadgeShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="field">
+                <label>Badge er nijer logo chobi (chaile)</label>
+                <label className={`drop${slide.image2 ? " filled" : ""}`}>
+                  <b>{slide.image2 ? "Logo ache — bodlate tap koro" : "Logo chobi upload koro"}</b>
+                  <br />logo dile badge er bhitore sei chobi bosbe, na dile nil badge e sada mark thakbe
+                  <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; readFile(f, (d) => update({ image2: d, mediaType2: "image" })); }} />
+                </label>
+                {slide.image2 && <button className="btn" style={{ marginTop: 6 }} onClick={() => update({ image2: "", mediaType2: "image" })}>Logo shorao (mark bosbe)</button>}
+              </div>
+              <div className="srow">
+                <label>Badge er lekha (logo na dile)</label>
+                <input type="text" style={{ flex: 1 }} value={slide.vcBadgeText || ""} placeholder="Khali rakhle sada mark"
+                  onChange={(e) => update({ vcBadgeText: e.target.value })} />
+              </div>
+              <div className="srow">
+                <label>Badge rong</label>
+                <input type="color" value={st.vcBadgeColor || "#4D8DFF"}
+                  onChange={(e) => setStyle({ vcBadgeColor: e.target.value })} />
+                <HexInput value={st.vcBadgeColor || "#4D8DFF"} onCommit={(v) => setStyle({ vcBadgeColor: v })} />
+              </div>
+              <NumSlider label="Badge size" min={60} max={220} step={2} value={st.vcBadgeSize || 120}
+                onChange={(v) => setStyle({ vcBadgeSize: v })} display="px" />
+              <NumSlider label="Badge upor-niche" min={0} max={1100} step={2} value={st.vcBadgeY ?? 470}
+                onChange={(v) => setStyle({ vcBadgeY: v })} display="px" />
+              <NumSlider label="Nicher kalo fade (lomba)" min={0} max={600} step={10} value={st.vcGradientH ?? 200}
+                onChange={(v) => setStyle({ vcGradientH: v })} display="px" />
+              <NumSlider label="Fade er jor" min={0} max={100} step={5} value={st.vcGradientStrength ?? 100}
+                onChange={(v) => setStyle({ vcGradientStrength: v })} display="%" />
+              <div className="srow">
+                <label>Footer username</label>
+                <input type="text" style={{ flex: 1 }} value={slide.vcHandle || ""} placeholder="@thealgorithm.ai"
+                  onChange={(e) => update({ vcHandle: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.vcHandleShow !== false ? "on" : ""} onClick={() => setStyle({ vcHandleShow: true })}>Ache</button>
+                  <button className={st.vcHandleShow === false ? "on" : ""} onClick={() => setStyle({ vcHandleShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Swipe lekha (dan dike)</label>
+                <input type="text" style={{ flex: 1 }} value={slide.vcSwipe || ""} placeholder="SWIPE →"
+                  onChange={(e) => update({ vcSwipe: e.target.value })} />
+                <div className="toggle">
+                  <button className={st.vcSwipeShow !== false ? "on" : ""} onClick={() => setStyle({ vcSwipeShow: true })}>Ache</button>
+                  <button className={st.vcSwipeShow === false ? "on" : ""} onClick={() => setStyle({ vcSwipeShow: false })}>Nai</button>
+                </div>
+              </div>
+              <div className="srow">
+                <label>Accent rong (nil line)</label>
+                <input type="color" value={st.accentCustom || "#4D8DFF"}
+                  onChange={(e) => setStyle({ accentCustom: e.target.value })} />
+                <HexInput value={st.accentCustom || "#4D8DFF"} onCommit={(v) => setStyle({ accentCustom: v })} />
+              </div>
+              <div className="srow">
+                <label>Background rong (media na thakle)</label>
+                <input type="color" value={st.bgColor || "#000000"}
+                  onChange={(e) => setStyle({ bgColor: e.target.value })} />
+                <HexInput value={st.bgColor || "#000000"} onCommit={(v) => setStyle({ bgColor: v })} />
+              </div>
+            </>)}
             {Number(slide.template) === 15 && (<>
               <div className="sub" style={{ marginBottom: 10 }}>Quote Card — Dan Koe style. Nam, username, bio ar photo ekbar bodlale save hoye thakbe, porer bar nije nijei ashbe. Bio khali rakhle dekhabe na।</div>
               <div className="field">
